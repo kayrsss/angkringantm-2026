@@ -2,9 +2,288 @@
 
 @config 'tailwind.config.js';
 
+/*
+|--------------------------------------------------------------------------
+| ANGKRINGAN TERAS MALAM
+| Admin Panel Theme - Filament V3
+|--------------------------------------------------------------------------
+|
+| Konsep:
+| Modern Warm Minimalist
+|
+| Warna utama:
+| Espresso   #38291F
+| Terracotta #C66A3D
+| Cream      #FAF8F4
+| Amber      #E8AA45
+|
+*/
+
+/* =========================================================
+   1. DESIGN TOKENS
+   ========================================================= */
+
+:root {
+    --atm-background: #FAF8F4;
+    --atm-surface: #FFFFFF;
+
+    --atm-espresso: #38291F;
+    --atm-espresso-dark: #241911;
+    --atm-espresso-light: #523C2C;
+
+    --atm-terracotta: #C66A3D;
+    --atm-terracotta-dark: #A9522A;
+
+    --atm-amber: #E8AA45;
+
+    --atm-text: #29231F;
+    --atm-muted: #82776F;
+
+    --atm-border: #EEE7DF;
+    --atm-success: #34865B;
+
+    --atm-radius: 14px;
+}
+
+/* =========================================================
+   2. GENERAL LAYOUT
+   ========================================================= */
+
+html:not(.dark) .fi-body {
+    background-color: var(--atm-background);
+}
+
+html:not(.dark) .fi-main-ctn {
+    background-color: var(--atm-background);
+}
+
+html:not(.dark) .fi-main {
+    background-color: transparent;
+}
+
+/* =========================================================
+   3. SIDEBAR
+   ========================================================= */
+
+.fi-sidebar {
+    background-color: var(--atm-espresso) !important;
+    border-right: 1px solid var(--atm-espresso-light);
+}
+
+/*
+| Sidebar header dan area navigasi.
+*/
+
+.fi-sidebar .fi-sidebar-header {
+    background-color: var(--atm-espresso) !important;
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.fi-sidebar .fi-sidebar-nav {
+    background-color: var(--atm-espresso);
+}
+
+/*
+| Brand / logo panel.
+*/
+
+.fi-sidebar .fi-logo {
+    color: #FFFFFF !important;
+    font-weight: 800;
+    letter-spacing: -0.4px;
+}
+
+/*
+| Judul grup navigasi.
+*/
+
+.fi-sidebar .fi-sidebar-group-label {
+    color: #D9C7B8 !important;
+    font-weight: 700;
+}
+
+/*
+| Icon grup navigasi.
+*/
+
+.fi-sidebar .fi-sidebar-group-icon {
+    color: #D9C7B8 !important;
+}
+
+/*
+| Menu navigasi biasa.
+*/
+
+.fi-sidebar .fi-sidebar-item-button {
+    border-radius: 11px;
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease;
+}
+
+.fi-sidebar .fi-sidebar-item-label {
+    color: #F0E6DD !important;
+    font-weight: 500;
+}
+
+.fi-sidebar .fi-sidebar-item-icon {
+    color: #E4D1C1 !important;
+}
+
+/*
+| Hover menu.
+*/
+
+.fi-sidebar
+.fi-sidebar-item
+.fi-sidebar-item-button:hover {
+    background-color: var(--atm-espresso-light);
+}
+
+/*
+| Menu aktif.
+*/
+
+.fi-sidebar
+.fi-sidebar-item-active
+.fi-sidebar-item-button {
+    background-color: var(--atm-terracotta) !important;
+}
+
+.fi-sidebar
+.fi-sidebar-item-active
+.fi-sidebar-item-button:hover {
+    background-color: var(--atm-terracotta-dark) !important;
+}
+
+/*
+| Teks dan icon menu aktif.
+*/
+
+.fi-sidebar
+.fi-sidebar-item-active
+.fi-sidebar-item-label {
+    color: #FFFFFF !important;
+    font-weight: 700;
+}
+
+.fi-sidebar
+.fi-sidebar-item-active
+.fi-sidebar-item-icon {
+    color: #FFFFFF !important;
+}
+
+/*
+| Icon tombol pada sidebar.
+*/
+
+.fi-sidebar .fi-icon-btn-icon {
+    color: #E4D1C1;
+}
+
+/* =========================================================
+   4. TOPBAR
+   ========================================================= */
+
+html:not(.dark) .fi-topbar > nav {
+    background-color: var(--atm-surface);
+    border-bottom-color: var(--atm-border);
+}
+
+/* =========================================================
+   5. PAGE HEADINGS
+   ========================================================= */
+
+html:not(.dark) .fi-header-heading {
+    color: var(--atm-espresso);
+    font-weight: 800;
+    letter-spacing: -0.6px;
+}
+
+/* =========================================================
+   6. SECTIONS & CARDS
+   ========================================================= */
+
+html:not(.dark) .fi-section {
+    border-radius: var(--atm-radius);
+    background-color: var(--atm-surface);
+}
+
+html:not(.dark) .fi-section-header-heading {
+    color: var(--atm-espresso);
+    font-weight: 700;
+}
+
+/*
+| Kartu statistik Dashboard.
+*/
+
+html:not(.dark) .fi-wi-stats-overview-stat {
+    border-radius: var(--atm-radius);
+    background-color: var(--atm-surface);
+}
+
+/* =========================================================
+   7. TABLE CONTAINER
+   ========================================================= */
+
+html:not(.dark) .fi-ta-ctn {
+    border-radius: var(--atm-radius);
+    background-color: var(--atm-surface);
+}
+
+/* =========================================================
+   8. INPUT & FORM
+   ========================================================= */
+
+html:not(.dark) .fi-input-wrp {
+    border-radius: 10px;
+}
+
+html:not(.dark) .fi-fo-field-wrp-label {
+    color: var(--atm-text);
+}
+
+/* =========================================================
+   9. BUTTON SHAPE
+   ========================================================= */
+
+/*
+| Warna tombol utama tetap mengikuti Filament.
+| Warna primary akan diubah melalui AdminPanelProvider
+| pada langkah berikutnya.
+*/
+
+.fi-btn {
+    border-radius: 10px;
+}
+
+/* =========================================================
+   10. EXISTING COMPATIBILITY
+   ========================================================= */
+
+/*
+| Pertahankan perilaku Alpine.
+*/
+
 [x-cloak] {
     display: none !important;
 }
+
+/*
+| Pertahankan grid FilePond untuk upload gambar.
+*/
+
 .grid-image .filepond--item {
     width: calc(33.3% - 0.5em);
+}
+
+/* =========================================================
+   11. MOBILE RESPONSIVENESS
+   ========================================================= */
+
+@media (max-width: 768px) {
+    .fi-sidebar .fi-sidebar-item-button {
+        border-radius: 10px;
+    }
 }

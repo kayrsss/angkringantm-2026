@@ -1,0 +1,251 @@
+@import url('https://fonts.googleapis.com/css2?family=Pacifico&display=swap');
+
+/*
+|--------------------------------------------------------------------------
+| ANGKRINGAN TERAS MALAM - ADMIN THEME
+|--------------------------------------------------------------------------
+*/
+
+:root {
+    --atm-background: #faf8f4;
+    --atm-surface: #ffffff;
+
+    --atm-espresso: #38291f;
+    --atm-espresso-light: #523c2c;
+    --atm-terracotta: #c66a3d;
+    --atm-terracotta-dark: #a9522a;
+
+    --atm-border: #eee7df;
+    --atm-text: #29231f;
+}
+
+/* =========================================================
+   GENERAL
+   ========================================================= */
+
+html:not(.dark) .fi-body,
+html:not(.dark) .fi-main-ctn {
+    background-color: var(--atm-background);
+}
+
+html:not(.dark) .fi-main {
+    background-color: transparent;
+}
+
+/* =========================================================
+   SIDEBAR
+   ========================================================= */
+
+.fi-sidebar {
+    background-color: var(--atm-espresso) !important;
+    border-right: 1px solid var(--atm-espresso-light);
+}
+
+.fi-sidebar .fi-sidebar-header {
+    background-color: var(--atm-espresso) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+}
+
+.fi-sidebar .fi-sidebar-nav {
+    background-color: var(--atm-espresso);
+}
+
+/* =========================================================
+   BRAND / LOGO AREA
+   ========================================================= */
+
+/*
+| Area logo utama sidebar
+| Kita bikin horizontal: logo cart di kiri, tulisan di kanan
+*/
+.fi-sidebar .fi-logo {
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px;
+    min-height: 88px;
+    padding-left: 4px;
+    text-decoration: none !important;
+    position: relative;
+}
+
+/*
+| Ukuran logo cart
+*/
+.fi-sidebar .fi-logo img {
+    width: 74px !important;
+    height: 74px !important;
+    object-fit: contain !important;
+    flex-shrink: 0;
+    display: block;
+}
+
+/*
+| Tambahan tulisan "Angkringan Teras Malam"
+*/
+.fi-sidebar .fi-logo::after {
+    content: "Angkringan\A Teras Malam";
+    white-space: pre;
+    display: block;
+    color: #ffffff;
+    font-family: "Pacifico", cursive;
+    font-size: 20px;
+    line-height: 1.08;
+    letter-spacing: 0.2px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+/*
+| Kalau sidebar di-collapse, teks disembunyiin
+*/
+.fi-sidebar.fi-collapsed .fi-logo::after,
+.fi-sidebar[aria-expanded="false"] .fi-logo::after {
+    display: none;
+}
+
+/* =========================================================
+   NAV GROUPS
+   ========================================================= */
+
+.fi-sidebar .fi-sidebar-group-label {
+    color: #d9c7b8 !important;
+    font-weight: 700;
+}
+
+.fi-sidebar .fi-sidebar-group-icon {
+    color: #d9c7b8 !important;
+}
+
+/* =========================================================
+   NAVIGATION ITEM
+   ========================================================= */
+
+.fi-sidebar .fi-sidebar-item-button {
+    border-radius: 11px;
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease;
+}
+
+.fi-sidebar .fi-sidebar-item-label {
+    color: #f0e6dd !important;
+    font-weight: 500;
+}
+
+.fi-sidebar .fi-sidebar-item-icon {
+    color: #e4d1c1 !important;
+}
+
+.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button:hover {
+    background-color: var(--atm-espresso-light);
+}
+
+.fi-sidebar .fi-sidebar-item-active .fi-sidebar-item-button {
+    background-color: var(--atm-terracotta) !important;
+}
+
+.fi-sidebar .fi-sidebar-item-active .fi-sidebar-item-button:hover {
+    background-color: var(--atm-terracotta-dark) !important;
+}
+
+.fi-sidebar .fi-sidebar-item-active .fi-sidebar-item-label,
+.fi-sidebar .fi-sidebar-item-active .fi-sidebar-item-icon {
+    color: #ffffff !important;
+}
+
+.fi-sidebar .fi-icon-btn-icon {
+    color: #e4d1c1;
+}
+
+/* =========================================================
+   TOPBAR
+   ========================================================= */
+
+html:not(.dark) .fi-topbar > nav {
+    background-color: var(--atm-surface);
+    border-bottom-color: var(--atm-border);
+}
+
+/* =========================================================
+   PAGE HEADING
+   ========================================================= */
+
+html:not(.dark) .fi-header-heading {
+    color: var(--atm-espresso);
+    font-weight: 800;
+    letter-spacing: -0.6px;
+}
+
+/* =========================================================
+   CARD / SECTION / TABLE
+   ========================================================= */
+
+html:not(.dark) .fi-section,
+html:not(.dark) .fi-wi-stats-overview-stat,
+html:not(.dark) .fi-ta-ctn {
+    border-radius: 14px;
+    background-color: var(--atm-surface);
+}
+
+html:not(.dark) .fi-section-header-heading {
+    color: var(--atm-espresso);
+    font-weight: 700;
+}
+
+/* =========================================================
+   FORM
+   ========================================================= */
+
+html:not(.dark) .fi-input-wrp {
+    border-radius: 10px;
+}
+
+html:not(.dark) .fi-fo-field-wrp-label {
+    color: var(--atm-text);
+}
+
+/* =========================================================
+   BUTTON
+   ========================================================= */
+
+.fi-btn {
+    border-radius: 10px;
+}
+
+/* =========================================================
+   COMPATIBILITY
+   ========================================================= */
+
+[x-cloak] {
+    display: none !important;
+}
+
+.grid-image .filepond--item {
+    width: calc(33.3% - 0.5em);
+}
+
+/* =========================================================
+   MOBILE
+   ========================================================= */
+
+@media (max-width: 768px) {
+    .fi-sidebar .fi-logo {
+        gap: 10px;
+        min-height: 80px;
+    }
+
+    .fi-sidebar .fi-logo img {
+        width: 64px !important;
+        height: 64px !important;
+    }
+
+    .fi-sidebar .fi-logo::after {
+        font-size: 17px;
+        line-height: 1.1;
+    }
+
+    .fi-sidebar .fi-sidebar-item-button {
+        border-radius: 10px;
+    }
+}

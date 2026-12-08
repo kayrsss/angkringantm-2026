@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasAvatar;
 use Filament\Panel;
@@ -13,14 +12,8 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements FilamentUser, HasAvatar
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory,HasRoles, Notifiable;
+    use HasFactory, HasRoles, Notifiable;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
     protected $fillable = [
         'avatar_url',
         'name',
@@ -28,21 +21,11 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         'password',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
-     */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
     protected function casts(): array
     {
         return [
@@ -55,15 +38,34 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     {
         if ($this->avatar_url) {
             return asset('storage/' . $this->avatar_url);
-        } else {
-            $hash = md5(strtolower(trim($this->email)));
-
-            return 'https://www.gravatar.com/avatar/' . $hash . '?d=mp&r=g&s=250';
         }
+
+        $hash = md5(strtolower(trim($this->email)));
+
+        return 'https://www.gravatar.com/avatar/'
+            . $hash . '?d=mp&r=g&s=250';
     }
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return true;
+        $roleAdmin = [
+            'super_admin',
+            'Super Admin',
+            'admin_kasir',
+        ];
+
+        $roleSupplier = [
+            'super_admin',
+            'Super Admin',
+            'supplier',
+        ];
+
+        return match ($panel->getId()) {
+            'admin' => $this->hasAnyRole($roleAdmin),
+
+            'supplier' => $this->hasAnyRole($roleSupplier),
+
+            default => false,
+        };
     }
 }

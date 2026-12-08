@@ -5,7 +5,9 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 
-return Application::configure(basePath: dirname(__DIR__))
+return Application::configure(
+    basePath: dirname(__DIR__)
+)
     ->withRouting(
         web: __DIR__ . '/../routes/web.php',
         commands: __DIR__ . '/../routes/console.php',
@@ -13,8 +15,22 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__ . '/../routes/api.php',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Midtrans mengirim webhook dari server mereka,
+        // sehingga tidak memiliki token CSRF Laravel.
         //
+        // Kecualikan hanya endpoint webhook Midtrans.
+        // Route lainnya tetap menggunakan proteksi CSRF.
+        //
+        // Keaslian webhook tetap diverifikasi
+        // oleh NotifikasiMidtransController.
+
+        $middleware->validateCsrfTokens(
+            except: [
+                'midtrans/notification',
+            ]
+        );
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //
-    })->create();
+    })
+    ->create();

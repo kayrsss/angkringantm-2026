@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Admin\Pages\Auth\LoginBerdasarkanRole;
 use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -9,11 +10,11 @@ use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\MenuItem;
 use Filament\Navigation\NavigationGroup;
-use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\MaxWidth;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -31,39 +32,131 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->spa()
-            ->login()
+
+            /*
+            |--------------------------------------------------------------------------
+            | AUTENTIKASI
+            |--------------------------------------------------------------------------
+            */
+
+            ->login(LoginBerdasarkanRole::class)
             ->passwordReset()
-            ->profile(\App\Filament\Pages\Auth\EditProfile::class, isSimple: false)
+            ->profile(
+                \App\Filament\Pages\Auth\EditProfile::class,
+                isSimple: false
+            )
+
+            /*
+            |--------------------------------------------------------------------------
+            | BRANDING SIDEBAR DAN LOGIN
+            |--------------------------------------------------------------------------
+            */
+
+            ->brandName('Angkringan Teras Malam')
+            ->brandLogo(
+                fn () => view('filament.admin.brand')
+            )
+            ->brandLogoHeight('72px')
+
+            /*
+            |--------------------------------------------------------------------------
+            | TEMA ADMIN
+            |--------------------------------------------------------------------------
+            */
+
             ->defaultThemeMode(ThemeMode::Light)
-            ->font('Montserrat')
+            ->font('Plus Jakarta Sans')
             ->colors([
-                'primary' => Color::Blue,
+                'primary' => Color::hex('#C66A3D'),
             ])
-            ->maxContentWidth(MaxWidth::SevenExtraLarge)
+
+            /*
+            |--------------------------------------------------------------------------
+            | LAYOUT
+            |--------------------------------------------------------------------------
+            */
+
+            ->maxContentWidth(
+                MaxWidth::SevenExtraLarge
+            )
             ->sidebarCollapsibleOnDesktop()
-            ->discoverResources(in: app_path('Filament/Admin/Resources'), for: 'App\\Filament\\Admin\\Resources')
-            ->discoverPages(in: app_path('Filament/Admin/Pages'), for: 'App\\Filament\\Admin\\Pages')
-            ->pages([
-                Pages\Dashboard::class,
-            ])
-            ->discoverClusters(in: app_path('Filament/Admin/Clusters'), for: 'App\\Filament\\Admin\\Clusters')
-            ->discoverWidgets(in: app_path('Filament/Admin/Widgets'), for: 'App\\Filament\\Admin\\Widgets')
+
+            /*
+            |--------------------------------------------------------------------------
+            | RESOURCES
+            |--------------------------------------------------------------------------
+            */
+
+            ->discoverResources(
+                in: app_path('Filament/Admin/Resources'),
+                for: 'App\\Filament\\Admin\\Resources'
+            )
+
+            /*
+            |--------------------------------------------------------------------------
+            | PAGES
+            |--------------------------------------------------------------------------
+            */
+
+            ->discoverPages(
+                in: app_path('Filament/Admin/Pages'),
+                for: 'App\\Filament\\Admin\\Pages'
+            )
+            ->pages([])
+
+            /*
+            |--------------------------------------------------------------------------
+            | CLUSTERS
+            |--------------------------------------------------------------------------
+            */
+
+            ->discoverClusters(
+                in: app_path('Filament/Admin/Clusters'),
+                for: 'App\\Filament\\Admin\\Clusters'
+            )
+
+            /*
+            |--------------------------------------------------------------------------
+            | WIDGETS
+            |--------------------------------------------------------------------------
+            */
+
+            ->discoverWidgets(
+                in: app_path('Filament/Admin/Widgets'),
+                for: 'App\\Filament\\Admin\\Widgets'
+            )
             ->widgets([
                 \Awcodes\Overlook\Widgets\OverlookWidget::class,
             ])
+
+            /*
+            |--------------------------------------------------------------------------
+            | NAVIGASI
+            |--------------------------------------------------------------------------
+            */
+
             ->navigationGroups([
                 NavigationGroup::make()
                     ->label('Administration'),
             ])
+
             ->userMenuItems([
                 'profile' => MenuItem::make()
-                    ->label(fn () => auth()->user()->name)
-                    ->url(fn (): string => EditProfilePage::getUrl())
+                    ->label(
+                        fn () => auth()->user()->name
+                    )
+                    ->url(
+                        fn (): string => EditProfilePage::getUrl()
+                    )
                     ->icon('heroicon-m-user-circle'),
-                // 'profile' => \Filament\Navigation\MenuItem::make()
-                //     ->label(fn () => auth()->user()->name)
-                //     ->icon('heroicon-m-user-circle'),
             ])
+
+            /*
+            |--------------------------------------------------------------------------
+            | PLUGINS
+            |--------------------------------------------------------------------------
+            */
+
             ->plugins([
                 \BezhanSalleh\FilamentShield\FilamentShieldPlugin::make()
                     ->gridColumns([
@@ -79,24 +172,35 @@ class AdminPanelProvider extends PanelProvider
                         'default' => 2,
                         'lg' => 3,
                     ]),
+
                 \Hasnayeen\Themes\ThemesPlugin::make(),
-                \Njxqlus\FilamentProgressbar\FilamentProgressbarPlugin::make()->color('#29b'),
+
+                \Njxqlus\FilamentProgressbar\FilamentProgressbarPlugin::make()
+                    ->color('#29b'),
+
                 \DiogoGPinto\AuthUIEnhancer\AuthUIEnhancerPlugin::make()
                     ->showEmptyPanelOnMobile(false)
                     ->formPanelPosition('right')
                     ->formPanelWidth('40%')
                     ->emptyPanelBackgroundImageOpacity('70%')
-                    ->emptyPanelBackgroundImageUrl('https://picsum.photos/seed/picsum/1260/750.webp/?blur=1'),
+                    ->emptyPanelBackgroundImageUrl(
+                        'https://images.pexels.com/photos/6575786/pexels-photo-6575786.jpeg?auto=compress&cs=tinysrgb&w=1600'
+                    ),
+
                 \Awcodes\LightSwitch\LightSwitchPlugin::make()
-                    ->position(\Awcodes\LightSwitch\Enums\Alignment::BottomCenter)
+                    ->position(
+                        \Awcodes\LightSwitch\Enums\Alignment::BottomCenter
+                    )
                     ->enabledOn([
                         'auth.login',
                         'auth.password',
                     ]),
+
                 \Awcodes\Overlook\OverlookPlugin::make()
                     ->includes([
                         \App\Filament\Admin\Resources\UserResource::class,
                     ]),
+
                 \Joaopaulolndev\FilamentEditProfile\FilamentEditProfilePlugin::make()
                     ->slug('my-profile')
                     ->setTitle('My Profile')
@@ -106,10 +210,217 @@ class AdminPanelProvider extends PanelProvider
                     ->shouldShowBrowserSessionsForm()
                     ->shouldShowAvatarForm(),
             ])
+
+            /*
+            |--------------------------------------------------------------------------
+            | ACTIVITY LOG
+            |--------------------------------------------------------------------------
+            */
+
             ->resources([
                 config('filament-logger.activity_resource'),
             ])
-            ->viteTheme('resources/css/filament/admin/theme.css')
+
+            /*
+            |--------------------------------------------------------------------------
+            | CSS FILAMENT
+            |--------------------------------------------------------------------------
+            */
+
+            ->viteTheme(
+                'resources/css/filament/admin/theme.css'
+            )
+
+            /*
+            |--------------------------------------------------------------------------
+            | CUSTOM CSS ADMIN
+            |--------------------------------------------------------------------------
+            */
+
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): string =>
+                    '<link rel="stylesheet" href="' .
+                    asset('css/angkringan-admin.css') .
+                    '?v=3">'
+            )
+
+            /*
+            |--------------------------------------------------------------------------
+            | BANNER BRANDING DASHBOARD
+            |--------------------------------------------------------------------------
+            |
+            | Banner hanya ditampilkan di:
+            | /admin
+            |
+            | Tetap menggunakan logo gerobak
+            | yang sudah tersedia di public/images.
+            |
+            | Huruf A pada kata Angkringan
+            | menggunakan Dancing Script
+            | agar kapital lebih jelas.
+            |
+            */
+
+            ->renderHook(
+                PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE,
+
+                function (): string {
+
+                    if (
+                        ! request()->is('admin') &&
+                        ! request()->routeIs(
+                            'filament.admin.pages.dashboard'
+                        )
+                    ) {
+                        return '';
+                    }
+
+                    $logoUrl = e(
+                        asset(
+                            'images/logo-gerobak-angkringan-teras-malam.png'
+                        )
+                    );
+
+                    return <<<HTML
+<div
+    role="region"
+    aria-label="Branding Dashboard Angkringan Teras Malam"
+    style="
+        width: 100%;
+        box-sizing: border-box;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 22px 26px;
+        margin: 0 0 8px;
+        background: linear-gradient(
+            115deg,
+            #38291f 0%,
+            #443024 55%,
+            #523c2c 100%
+        );
+        border: 1px solid #523c2c;
+        border-radius: 18px;
+        box-shadow: 0 8px 24px rgba(56, 41, 31, 0.10);
+    "
+>
+    <div
+        style="
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            flex: 1;
+            min-width: 0;
+        "
+    >
+        <img
+            src="{$logoUrl}"
+            alt="Logo Gerobak Angkringan Teras Malam"
+            style="
+                display: block;
+                width: 88px;
+                height: 88px;
+                max-width: 24%;
+                flex-shrink: 0;
+                object-fit: contain;
+            "
+        />
+
+        <div style="min-width: 0;">
+            <p
+                style="
+                    margin: 0 0 6px;
+                    color: #e8aa45;
+                    font-family:
+                        'Plus Jakarta Sans',
+                        system-ui,
+                        sans-serif;
+                    font-size: 11px;
+                    font-weight: 800;
+                    letter-spacing: 1.5px;
+                    text-transform: uppercase;
+                "
+            >
+                Dashboard Operasional
+            </p>
+
+            <h2
+                style="
+                    margin: 0;
+                    color: #ffffff;
+                    font-family:
+                        'Pacifico',
+                        'Segoe Script',
+                        cursive;
+                    font-size: clamp(19px, 2vw, 27px);
+                    font-weight: 400;
+                    line-height: 1.5;
+                "
+            >
+                <span
+                    style="
+                        font-family:
+                            'Dancing Script',
+                            'Segoe Script',
+                            cursive;
+                        font-size: 1.35em;
+                        font-weight: 700;
+                        text-transform: uppercase;
+                    "
+                >A</span>ngkringan Teras Malam
+            </h2>
+
+            <p
+                style="
+                    margin: 7px 0 0;
+                    color: #ead7c8;
+                    font-family:
+                        'Plus Jakarta Sans',
+                        system-ui,
+                        sans-serif;
+                    font-size: 12px;
+                    line-height: 1.6;
+                "
+            >
+                Pantau pesanan, pembayaran, dan stok dalam satu tempat.
+            </p>
+        </div>
+    </div>
+
+    <span
+        style="
+            display: inline-flex;
+            align-items: center;
+            padding: 8px 13px;
+            color: #fff4e3;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.13);
+            border-radius: 999px;
+            font-family:
+                'Plus Jakarta Sans',
+                system-ui,
+                sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+        "
+    >
+        Admin / Kasir
+    </span>
+</div>
+HTML;
+                }
+            )
+
+            /*
+            |--------------------------------------------------------------------------
+            | MIDDLEWARE
+            |--------------------------------------------------------------------------
+            */
+
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
@@ -122,6 +433,13 @@ class AdminPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
                 \Hasnayeen\Themes\Http\Middleware\SetTheme::class,
             ])
+
+            /*
+            |--------------------------------------------------------------------------
+            | AUTH MIDDLEWARE
+            |--------------------------------------------------------------------------
+            */
+
             ->authMiddleware([
                 Authenticate::class,
             ]);
