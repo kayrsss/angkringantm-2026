@@ -38,6 +38,7 @@ class NotifikasiMidtransController extends Controller
         }
 
         $referensi = $data['order_id'] ?? null;
+
         $idTransaksiPayload = is_string($data['transaction_id'] ?? null)
             ? trim($data['transaction_id'])
             : null;
@@ -146,6 +147,7 @@ class NotifikasiMidtransController extends Controller
 
                 $event = $registrasi['event'];
                 $klaimWaktu = $event->updated_at;
+
                 $sudahSelesaiSebelumnya =
                     $registrasi['status'] === 'sudah_selesai';
 
@@ -231,20 +233,37 @@ class NotifikasiMidtransController extends Controller
                 /*
                  * Periksa data pembayaran.
                  *
-                 * - Metode harus QRIS.
-                 * - Nominal harus sama dengan database.
-                 * - Mata uang harus IDR jika dikirim.
+                 * Sandbox:
+                 * - Mendukung QRIS lama dan GoPay Deeplink.
                  *
-                 * Harga tidak boleh ditentukan oleh
-                 * payload yang tidak sesuai.
+                 * Production:
+                 * - Tetap menggunakan QRIS.
+                 *
+                 * Nominal harus sama dengan database.
+                 * Mata uang harus IDR jika dikirim.
                  */
                 $nominalCocok = $this->nominalSesuai(
                     $data['gross_amount'] ?? null,
                     (int) $pembayaran->amount
                 );
 
+                /*
+                 * Tentukan metode yang diizinkan
+                 * berdasarkan environment Midtrans.
+                 */
+                $jenisDiizinkan = (bool) config(
+                    'midtrans.is_production',
+                    false
+                )
+                    ? ['qris']
+                    : ['qris', 'gopay'];
+
                 $metodeDanMataUangCocok =
-                    ($data['payment_type'] ?? null) === 'qris'
+                    in_array(
+                        $data['payment_type'] ?? null,
+                        $jenisDiizinkan,
+                        true
+                    )
                     && (
                         ! isset($data['currency'])
                         || $data['currency'] === 'IDR'
@@ -284,7 +303,7 @@ class NotifikasiMidtransController extends Controller
                                 'description' =>
                                     'Metode atau mata uang pada webhook Midtrans ' .
                                     'untuk ' . $pembayaran->reference .
-                                    ' tidak sesuai QRIS IDR.',
+                                    ' tidak sesuai dengan konfigurasi pembayaran.',
                             ]);
                         }
 
@@ -322,6 +341,9 @@ class NotifikasiMidtransController extends Controller
                  * Service bertanggung jawab memeriksa
                  * status resmi pembayaran Midtrans
                  * dan memperbarui data secara aman.
+                 *
+                 * Redirect atau callback GoPay bukan
+                 * bukti pembayaran berhasil.
                  */
                 try {
                     $hasil = $sinkronisasi->jalankan(
@@ -356,8 +378,11 @@ class NotifikasiMidtransController extends Controller
                 }
 
                 /*
-                 * Status yang mengalami konflik tidak dianggap berhasil.
-                 * Tetap ditandai GAGAL agar rekonsiliasi lanjutan tidak terblokir
+                 * Status yang mengalami konflik
+                 * tidak dianggap berhasil.
+                 *
+                 * Tetap ditandai GAGAL agar
+                 * rekonsiliasi lanjutan tidak terblokir
                  * sambil menjaga deduplikasi kendala.
                  */
                 if ($hasil === 'konflik') {
@@ -448,9 +473,6 @@ class NotifikasiMidtransController extends Controller
 
         /*
          * Ambil bagian bilangan bulat.
-         *
-         * Contoh:
-         * 4000.00 menjadi 4000.
          */
         $bagianBulat = explode(
             '.',
@@ -472,10 +494,8 @@ class NotifikasiMidtransController extends Controller
             : $angka;
 
         /*
-         * Bandingkan nominal sebagai string.
-         *
-         * Dengan demikian, perbandingan tidak
-         * mengalami pembulatan angka desimal.
+         * Bandingkan nominal sebagai string
+         * tanpa pembulatan angka desimal.
          */
         return $nominalDiterima === (string) $nominal;
     }

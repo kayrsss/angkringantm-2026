@@ -13,8 +13,18 @@ use RuntimeException;
 class MidtransQris
 {
     /**
-     * Server Key digunakan untuk autentikasi
-     * permintaan API Midtrans.
+     * Menentukan mode Midtrans.
+     */
+    private function isProduction(): bool
+    {
+        return (bool) config(
+            'midtrans.is_production',
+            false
+        );
+    }
+
+    /**
+     * Server Key untuk autentikasi API Midtrans.
      */
     private function serverKey(): string
     {
@@ -33,15 +43,7 @@ class MidtransQris
     }
 
     /**
-     * Kunci untuk verifikasi signature.
-     *
-     * Mendukung Signature Secret Key terpisah.
-     *
-     * Jika belum dikonfigurasi, gunakan Server Key
-     * untuk kompatibilitas konfigurasi lama.
-     *
-     * Konfigurasi baru dengan kunci terpisah harus
-     * mengisi midtrans.signature_secret_key.
+     * Kunci untuk verifikasi signature Midtrans.
      */
     private function signatureSecretKey(): string
     {
@@ -58,14 +60,11 @@ class MidtransQris
     }
 
     /**
-     * URL Midtrans berdasarkan environment.
+     * URL API berdasarkan environment.
      */
     private function baseUrl(): string
     {
-        return (bool) config(
-            'midtrans.is_production',
-            false
-        )
+        return $this->isProduction()
             ? 'https://api.midtrans.com'
             : 'https://api.sandbox.midtrans.com';
     }
@@ -88,17 +87,6 @@ class MidtransQris
     /**
      * Membandingkan nominal Midtrans
      * dengan nominal database.
-     *
-     * Contoh valid:
-     * 4000
-     * 4000.0
-     * 4000.00
-     * 25000.00
-     *
-     * Contoh tidak valid:
-     * 4000.50
-     * -4000
-     * 4,000
      */
     private function nominalSesuai(
         mixed $nilai,
@@ -139,11 +127,7 @@ class MidtransQris
     }
 
     /**
-     * Memvalidasi referensi pembayaran
-     * sebelum digunakan pada URL API.
-     *
-     * Referensi aplikasi menggunakan
-     * format PAY- diikuti ULID.
+     * Memvalidasi referensi pembayaran.
      */
     private function referensiValid(
         string $referensi
@@ -155,19 +139,60 @@ class MidtransQris
     }
 
     /**
-     * Membuat QRIS dinamis menggunakan
-     * Midtrans Core API.
+     * Memvalidasi URL HTTPS dari Midtrans.
+     */
+    private function urlHttpsValid(
+        mixed $url,
+        array $hostDiizinkan
+    ): bool {
+        if (
+            ! is_string($url)
+            || trim($url) === ''
+            || ! filter_var($url, FILTER_VALIDATE_URL)
+        ) {
+            return false;
+        }
+
+        $bagian = parse_url($url);
+
+        if (! is_array($bagian)) {
+            return false;
+        }
+
+        return strtolower(
+            $bagian['scheme'] ?? ''
+        ) === 'https'
+            && in_array(
+                strtolower($bagian['host'] ?? ''),
+                $hostDiizinkan,
+                true
+            )
+            && ! isset($bagian['user'])
+            && ! isset($bagian['pass'])
+            && (
+                ! isset($bagian['port'])
+                || $bagian['port'] === 443
+            );
+    }
+
+    /**
+     * Membuat transaksi pembayaran Midtrans.
      *
-     * Sesuai alur aplikasi:
-     * - Satu pembayaran untuk satu pesanan.
-     * - Nominal dari database Laravel.
-     * - QRIS berlaku selama 15 menit
-     *   sejak waktu pesanan dibuat.
+     * Sandbox:
+     * - Menggunakan GoPay Core API.
+     * - Menghasilkan QRIS dan Deeplink simulator.
+     *
+     * Production:
+     * - Mempertahankan metode QRIS sebelumnya.
+     *
+     * Kedua mode tetap menggunakan nominal
+     * dari database Laravel.
      */
     public function buatQris(
         string $referensi,
         int $nominal,
-        DateTimeInterface $waktuPesanan
+        DateTimeInterface $waktuPesanan,
+        ?string $callbackUrl = null
     ): array {
         if (
             ! $this->referensiValid($referensi)
@@ -179,8 +204,19 @@ class MidtransQris
             );
         }
 
+        $sandbox = ! $this->isProduction();
+
         /*
-         * Waktu QRIS menggunakan WIB.
+         * Sandbox menggunakan GoPay agar Midtrans
+         * menyediakan QRIS dan Deeplink simulator
+         * dalam transaksi yang sama.
+         */
+        $jenisPembayaran = $sandbox
+            ? 'gopay'
+            : 'qris';
+
+        /*
+         * Waktu transaksi menggunakan WIB.
          */
         $waktu = DateTimeImmutable::createFromInterface(
             $waktuPesanan
@@ -191,36 +227,91 @@ class MidtransQris
             ->format('Y-m-d H:i:s O');
 
         /*
-         * Kirim permintaan pembuatan QRIS.
+         * Payload utama transaksi.
+         */
+        $payload = [
+            'payment_type' => $jenisPembayaran,
+
+            'transaction_details' => [
+                'order_id' => $referensi,
+                'gross_amount' => $nominal,
+            ],
+
+            'custom_expiry' => [
+                'order_time' => $waktu,
+                'expiry_duration' => 15,
+                'unit' => 'minute',
+            ],
+        ];
+
+        /*
+         * Konfigurasi khusus Sandbox.
+         */
+        if ($sandbox) {
+            $payload['gopay'] = [
+                'enable_callback' => false,
+            ];
+
+            /*
+             * Callback digunakan untuk mengarahkan
+             * pelanggan kembali ke halaman aplikasi.
+             *
+             * Callback bukan bukti pembayaran berhasil.
+             */
+            if (
+                $callbackUrl !== null
+                && trim($callbackUrl) !== ''
+            ) {
+                $skemaCallback = parse_url(
+                    $callbackUrl,
+                    PHP_URL_SCHEME
+                );
+
+                if (
+                    ! filter_var(
+                        $callbackUrl,
+                        FILTER_VALIDATE_URL
+                    )
+                    || ! in_array(
+                        $skemaCallback,
+                        ['http', 'https'],
+                        true
+                    )
+                ) {
+                    throw new RuntimeException(
+                        'URL callback pembayaran tidak valid.'
+                    );
+                }
+
+                $payload['gopay'] = [
+                    'enable_callback' => true,
+                    'callback_url' => $callbackUrl,
+                ];
+            }
+        } else {
+            /*
+             * Production tetap menggunakan
+             * integrasi QRIS sebelumnya.
+             */
+            $payload['qris'] = [
+                'acquirer' => (string) config(
+                    'midtrans.qris_acquirer',
+                    'gopay'
+                ),
+            ];
+        }
+
+        /*
+         * Kirim permintaan transaksi ke Midtrans.
          */
         $response = $this->http()->post(
             $this->baseUrl() . '/v2/charge',
-            [
-                'payment_type' => 'qris',
-
-                'transaction_details' => [
-                    'order_id' => $referensi,
-                    'gross_amount' => $nominal,
-                ],
-
-                'qris' => [
-                    'acquirer' => (string) config(
-                        'midtrans.qris_acquirer',
-                        'gopay'
-                    ),
-                ],
-
-                'custom_expiry' => [
-                    'order_time' => $waktu,
-                    'expiry_duration' => 15,
-                    'unit' => 'minute',
-                ],
-            ]
+            $payload
         );
 
         if (! $response->successful()) {
             throw new RuntimeException(
-                'Midtrans tidak berhasil membuat QRIS ' .
+                'Midtrans tidak berhasil membuat pembayaran ' .
                 '(HTTP ' . $response->status() . ').'
             );
         }
@@ -228,17 +319,15 @@ class MidtransQris
         $data = $response->json();
 
         /*
-         * Pastikan respons QRIS sesuai
-         * dengan referensi dan nominal lokal.
+         * Validasi respons transaksi.
          *
-         * QRIS yang baru dibuat harus
-         * berstatus pending.
+         * Pembayaran baru wajib berstatus pending.
          */
         if (
             ! is_array($data)
             || (string) ($data['status_code'] ?? '') !== '201'
             || ($data['transaction_status'] ?? null) !== 'pending'
-            || ($data['payment_type'] ?? null) !== 'qris'
+            || ($data['payment_type'] ?? null) !== $jenisPembayaran
             || ($data['order_id'] ?? null) !== $referensi
             || ! $this->nominalSesuai(
                 $data['gross_amount'] ?? null,
@@ -250,70 +339,81 @@ class MidtransQris
             )
         ) {
             throw new RuntimeException(
-                'Respons pembuatan QRIS Midtrans ' .
+                'Respons pembuatan pembayaran Midtrans ' .
                 'tidak sesuai transaksi.'
             );
         }
 
         /*
-         * Ambil URL gambar QRIS dari
-         * actions Midtrans.
+         * Ambil daftar action dari Midtrans.
          */
         $daftarAksi = $data['actions'] ?? [];
 
         if (! is_array($daftarAksi)) {
             throw new RuntimeException(
-                'Daftar aksi QRIS Midtrans tidak valid.'
+                'Daftar aksi Midtrans tidak valid.'
             );
         }
 
         $urlQr = null;
+        $urlQrV2 = null;
+        $urlDeeplink = null;
 
         foreach ($daftarAksi as $aksi) {
             if (
-                is_array($aksi)
-                && ($aksi['name'] ?? null)
-                    === 'generate-qr-code'
-                && is_string($aksi['url'] ?? null)
+                ! is_array($aksi)
+                || ! is_string($aksi['url'] ?? null)
             ) {
-                $urlQr = $aksi['url'];
+                continue;
+            }
 
-                break;
+            $namaAksi = $aksi['name'] ?? null;
+
+            switch ($namaAksi) {
+                case 'generate-qr-code':
+                    $urlQr = $aksi['url'];
+                    break;
+
+                case 'generate-qr-code-v2':
+                    $urlQrV2 = $aksi['url'];
+                    break;
+
+                case 'deeplink-redirect':
+                    $urlDeeplink = $aksi['url'];
+                    break;
             }
         }
 
         /*
-         * QRIS hanya boleh berasal dari
-         * endpoint HTTPS Midtrans.
+         * Host resmi yang diperbolehkan
+         * untuk menampilkan QRIS.
          */
-        $skema = is_string($urlQr)
-            ? parse_url(
-                $urlQr,
-                PHP_URL_SCHEME
-            )
-            : null;
+        $hostQr = $sandbox
+            ? [
+                'api.sandbox.midtrans.com',
+                'api.sandbox.veritrans.co.id',
+            ]
+            : [
+                'api.midtrans.com',
+            ];
 
-        $host = is_string($urlQr)
-            ? strtolower(
-                (string) parse_url(
-                    $urlQr,
-                    PHP_URL_HOST
-                )
-            )
-            : '';
+        /*
+         * Gunakan QRIS utama.
+         * QRIS versi kedua sebagai alternatif.
+         */
+        if (! $this->urlHttpsValid(
+            $urlQr,
+            $hostQr
+        )) {
+            $urlQr = $urlQrV2;
+        }
 
         $idTransaksi = $data['transaction_id'] ?? null;
 
         if (
-            ! is_string($urlQr)
-            || $skema !== 'https'
-            || ! in_array(
-                $host,
-                [
-                    'api.midtrans.com',
-                    'api.sandbox.midtrans.com',
-                ],
-                true
+            ! $this->urlHttpsValid(
+                $urlQr,
+                $hostQr
             )
             || ! is_string($idTransaksi)
             || trim($idTransaksi) === ''
@@ -325,10 +425,34 @@ class MidtransQris
         }
 
         /*
-         * Status pembayaran belum dinyatakan berhasil.
+         * Validasi Deeplink Sandbox.
          *
-         * Proses ini hanya mengembalikan
-         * identitas dan QRIS yang diterbitkan.
+         * Hanya URL simulator resmi Midtrans
+         * yang boleh disimpan.
+         */
+        if ($sandbox) {
+            if (! $this->urlHttpsValid(
+                $urlDeeplink,
+                [
+                    'simulator.sandbox.midtrans.com',
+                ]
+            )) {
+                $urlDeeplink = null;
+            }
+        } else {
+            /*
+             * Production tetap mempertahankan
+             * pembayaran QRIS sebelumnya.
+             */
+            $urlDeeplink = null;
+        }
+
+        /*
+         * QRIS dan Deeplink berhasil dibuat
+         * bukan berarti pembayaran sudah berhasil.
+         *
+         * Status pembayaran tetap menunggu
+         * sampai diverifikasi oleh Midtrans.
          */
         return [
             'provider' => 'midtrans',
@@ -339,6 +463,9 @@ class MidtransQris
             'qr_image_url' =>
                 $urlQr,
 
+            'deeplink_url' =>
+                $urlDeeplink,
+
             'qr_string' =>
                 is_string($data['qr_string'] ?? null)
                     ? $data['qr_string']
@@ -348,12 +475,9 @@ class MidtransQris
 
     /**
      * Memeriksa status transaksi langsung
-     * melalui API resmi Midtrans.
+     * melalui API Midtrans.
      *
      * Method ini tidak mengubah database.
-     *
-     * Perubahan status dilakukan oleh
-     * SinkronkanStatusMidtrans.
      */
     public function periksaStatus(
         string $referensi,
@@ -390,13 +514,27 @@ class MidtransQris
         $data = $response->json();
 
         /*
+         * Sandbox mendukung transaksi QRIS lama
+         * dan transaksi GoPay baru.
+         *
+         * Production tetap menggunakan QRIS.
+         */
+        $jenisDiizinkan = $this->isProduction()
+            ? ['qris']
+            : ['qris', 'gopay'];
+
+        /*
          * Pastikan respons status berasal
          * dari transaksi yang benar.
          */
         if (
             ! is_array($data)
             || ($data['order_id'] ?? null) !== $referensi
-            || ($data['payment_type'] ?? null) !== 'qris'
+            || ! in_array(
+                $data['payment_type'] ?? null,
+                $jenisDiizinkan,
+                true
+            )
             || (
                 isset($data['currency'])
                 && $data['currency'] !== 'IDR'
@@ -408,6 +546,10 @@ class MidtransQris
             );
         }
 
+        /*
+         * Nominal Midtrans wajib sama
+         * dengan nominal pembayaran database.
+         */
         if (! $this->nominalSesuai(
             $data['gross_amount'] ?? null,
             $nominal
@@ -415,28 +557,27 @@ class MidtransQris
             throw new NominalMidtransTidakSesuaiException(
                 expectedAmount: $nominal,
                 reportedAmount: $data['gross_amount'] ?? null,
-                transactionId: is_string($data['transaction_id'] ?? null)
+                transactionId: is_string(
+                    $data['transaction_id'] ?? null
+                )
                     ? $data['transaction_id']
                     : null
             );
         }
 
         /*
-         * SinkronkanStatusMidtrans akan menentukan:
+         * SinkronkanStatusMidtrans menentukan:
          *
-         * - settlement  -> berhasil
-         * - pending     -> menunggu
-         * - expire      -> kedaluwarsa
-         * - deny/cancel -> gagal
+         * settlement  -> berhasil
+         * pending     -> menunggu
+         * expire      -> kedaluwarsa
+         * deny/cancel -> gagal
          */
         return $data;
     }
 
     /**
-     * Memverifikasi signature notifikasi
-     * yang dikirim oleh Midtrans.
-     *
-     * Formula:
+     * Memverifikasi signature notifikasi Midtrans.
      *
      * SHA512(
      *     order_id
@@ -444,18 +585,10 @@ class MidtransQris
      *     + gross_amount
      *     + Signature Secret Key
      * )
-     *
-     * Konfigurasi lama yang belum memiliki
-     * Signature Secret Key terpisah tetap
-     * memakai Server Key.
      */
     public function verifikasiSignature(
         array $notifikasi
     ): bool {
-        /*
-         * Semua komponen signature
-         * harus berupa string.
-         */
         foreach ([
             'order_id',
             'status_code',
@@ -472,8 +605,8 @@ class MidtransQris
         }
 
         /*
-         * Signature SHA512 dalam heksadesimal
-         * memiliki panjang 128 karakter.
+         * Signature SHA512 memiliki
+         * panjang 128 karakter heksadesimal.
          */
         $signature = strtolower(
             $notifikasi['signature_key']
@@ -498,8 +631,7 @@ class MidtransQris
         );
 
         /*
-         * Gunakan hash_equals untuk
-         * perbandingan yang aman.
+         * Perbandingan signature secara aman.
          */
         return hash_equals(
             $seharusnya,

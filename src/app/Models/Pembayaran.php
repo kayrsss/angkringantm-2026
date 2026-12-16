@@ -29,6 +29,7 @@ class Pembayaran extends Model
         'currency',
         'qr_string',
         'qr_image_url',
+        'deeplink_url',
         'expires_at',
         'paid_at',
         'failed_at',

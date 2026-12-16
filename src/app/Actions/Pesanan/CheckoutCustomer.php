@@ -455,15 +455,33 @@ class CheckoutCustomer
 
         try {
             /*
+             * Callback untuk mengarahkan pelanggan
+             * kembali ke halaman pembayaran setelah
+             * melakukan simulasi GoPay.
+             *
+             * Callback bukan bukti pembayaran berhasil.
+             */
+            $callbackUrl = route(
+                'customer.pembayaran',
+                [
+                    'nomor' => $pesanan->number,
+                ]
+            );
+
+            /*
              * API Midtrans tetap dipanggil
              * setelah transaksi database selesai.
+             *
+             * Sandbox menghasilkan QRIS dan Deeplink.
+             * Production tetap menggunakan QRIS.
              */
             $hasilQris = app(
                 MidtransQris::class
             )->buatQris(
                 (string) $pembayaran->reference,
                 (int) $pembayaran->amount,
-                $pesanan->created_at
+                $pesanan->created_at,
+                $callbackUrl
             );
 
             DB::transaction(function () use (
@@ -479,19 +497,26 @@ class CheckoutCustomer
                         ->firstOrFail();
 
                 /*
-                 * QR berhasil diterbitkan bukan
-                 * berarti Customer sudah membayar.
+                 * QRIS dan Deeplink berhasil diterbitkan
+                 * bukan berarti Customer sudah membayar.
+                 *
                  * Status pembayaran tidak diubah.
                  */
                 $pembayaranTerkunci->update([
                     'provider' =>
                         $hasilQris['provider'],
+
                     'provider_transaction_id' =>
                         $hasilQris[
                             'provider_transaction_id'
                         ],
+
                     'qr_image_url' =>
                         $hasilQris['qr_image_url'],
+
+                    'deeplink_url' =>
+                        $hasilQris['deeplink_url'] ?? null,
+
                     'qr_string' =>
                         $hasilQris['qr_string'],
                 ]);

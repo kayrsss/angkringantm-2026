@@ -309,12 +309,31 @@ class BuatUlangQrisController extends Controller
             );
         }
 
-        // Hubungi Midtrans di luar transaksi database.
+        /*
+         * Hubungi Midtrans di luar transaksi database.
+         *
+         * Sandbox menghasilkan QRIS dan Deeplink baru.
+         * Production tetap menggunakan QRIS.
+         */
         try {
+            /*
+             * Callback mengarahkan Customer kembali
+             * ke halaman pembayaran setelah simulasi.
+             *
+             * Callback bukan bukti pembayaran berhasil.
+             */
+            $urlPembayaran = route(
+                'customer.pembayaran',
+                [
+                    'nomor' => $pesanan->number,
+                ]
+            );
+
             $hasilQris = $midtrans->buatQris(
                 (string) $pembayaranBaru->reference,
                 (int) $pembayaranBaru->amount,
-                $pembayaranBaru->created_at
+                $pembayaranBaru->created_at,
+                $urlPembayaran
             );
 
             DB::transaction(function () use (
@@ -326,12 +345,25 @@ class BuatUlangQrisController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
 
+                /*
+                 * Simpan QRIS dan Deeplink baru.
+                 *
+                 * Status tetap menunggu sampai
+                 * pembayaran diverifikasi Midtrans.
+                 */
                 $pembayaran->update([
-                    'provider' => $hasilQris['provider'],
+                    'provider' =>
+                        $hasilQris['provider'],
+
                     'provider_transaction_id' =>
                         $hasilQris['provider_transaction_id'],
+
                     'qr_image_url' =>
                         $hasilQris['qr_image_url'],
+
+                    'deeplink_url' =>
+                        $hasilQris['deeplink_url'] ?? null,
+
                     'qr_string' =>
                         $hasilQris['qr_string'],
                 ]);
@@ -350,11 +382,6 @@ class BuatUlangQrisController extends Controller
                 503
             );
         }
-
-        $urlPembayaran = route(
-            'customer.pembayaran',
-            ['nomor' => $pesanan->number]
-        );
 
         if ($request->expectsJson()) {
             return response()->json([
