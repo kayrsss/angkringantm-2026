@@ -178,21 +178,11 @@ class AdminPanelProvider extends PanelProvider
                 \Njxqlus\FilamentProgressbar\FilamentProgressbarPlugin::make()
                     ->color('#29b'),
 
-                \DiogoGPinto\AuthUIEnhancer\AuthUIEnhancerPlugin::make()
-                    ->showEmptyPanelOnMobile(false)
-                    ->formPanelPosition('right')
-                    ->formPanelWidth('40%')
-                    ->emptyPanelBackgroundImageOpacity('70%')
-                    ->emptyPanelBackgroundImageUrl(
-                        'https://images.pexels.com/photos/6575786/pexels-photo-6575786.jpeg?auto=compress&cs=tinysrgb&w=1600'
-                    ),
-
                 \Awcodes\LightSwitch\LightSwitchPlugin::make()
                     ->position(
                         \Awcodes\LightSwitch\Enums\Alignment::BottomCenter
                     )
                     ->enabledOn([
-                        'auth.login',
                         'auth.password',
                     ]),
 
@@ -233,16 +223,38 @@ class AdminPanelProvider extends PanelProvider
 
             /*
             |--------------------------------------------------------------------------
-            | CUSTOM CSS ADMIN
+            | CUSTOM CSS ADMIN DAN LOGIN
             |--------------------------------------------------------------------------
+            |
+            | CSS Admin tetap digunakan untuk dashboard.
+            | CSS Login menggunakan selector khusus form autentikasi.
+            |
             */
 
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
                 fn (): string =>
                     '<link rel="stylesheet" href="' .
-                    asset('css/angkringan-admin.css') .
-                    '?v=3">'
+                    e(asset('css/angkringan-admin.css')) .
+                    '?v=3">' .
+                    '<link rel="stylesheet" href="' .
+                    e(asset('css/angkringan-login.css')) .
+                    '?v=1">'
+            )
+
+            /*
+            |--------------------------------------------------------------------------
+            | FOOTER HALAMAN LOGIN
+            |--------------------------------------------------------------------------
+            */
+
+            ->renderHook(
+                PanelsRenderHook::AUTH_LOGIN_FORM_AFTER,
+                fn (): string => '
+                    <div class="angkringan-login-footer">
+                        Hemat · Nikmat · Bersahabat
+                    </div>
+                '
             )
 
             /*

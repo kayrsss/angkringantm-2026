@@ -1,0 +1,670 @@
+@import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Pacifico&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+/*
+|--------------------------------------------------------------------------
+| ANGKRINGAN TERAS MALAM - ANIMATED LOGIN
+|--------------------------------------------------------------------------
+*/
+
+.fi-simple-layout:has(form[wire\:submit="authenticate"]) {
+    --login-cream: #FFF4E3;
+    --login-muted: #EAD7C8;
+    --login-terracotta: #C66A3D;
+    --login-terracotta-dark: #A9522A;
+    --login-amber: #E8AA45;
+
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+
+    min-height: 100vh;
+    min-height: 100dvh;
+
+    background: #241911;
+
+    color: var(--login-cream);
+
+    font-family:
+        'Plus Jakarta Sans',
+        system-ui,
+        sans-serif;
+}
+
+/*
+|--------------------------------------------------------------------------
+| ANIMASI BACKGROUND
+|--------------------------------------------------------------------------
+*/
+
+.fi-simple-layout:has(form[wire\:submit="authenticate"])::before {
+    content: '';
+
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+
+    background:
+        linear-gradient(
+            rgba(26, 17, 10, 0.74),
+            rgba(26, 17, 10, 0.78)
+        ),
+        url('../images/banner-angkringan-malam.jpg');
+
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+
+    pointer-events: none;
+
+    animation: angkringan-background 5s ease-out both;
+}
+
+@keyframes angkringan-background {
+    from {
+        transform: scale(1.06);
+    }
+
+    to {
+        transform: scale(1);
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
+| POSISI FORM LOGIN
+|--------------------------------------------------------------------------
+*/
+
+.fi-simple-layout:has(form[wire\:submit="authenticate"])
+.fi-simple-main-ctn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 100vh;
+    min-height: 100dvh;
+
+    padding: 24px;
+}
+
+.fi-simple-main:has(form[wire\:submit="authenticate"]) {
+    width: 100%;
+    max-width: 440px !important;
+
+    margin: 0 !important;
+    padding: 24px 0 !important;
+
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+
+    color: var(--login-cream) !important;
+}
+
+/*
+|--------------------------------------------------------------------------
+| HEADER LOGIN
+|--------------------------------------------------------------------------
+*/
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-simple-header {
+    text-align: center;
+
+    margin-bottom: 12px;
+
+    animation: angkringan-fade-in 0.8s ease-out both;
+}
+
+/* Menghilangkan logo tambahan dari CSS sebelumnya */
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-simple-header::before {
+    content: none !important;
+    display: none !important;
+}
+
+/* Menghilangkan branding bawaan Filament */
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-simple-header .fi-logo {
+    display: none !important;
+}
+
+/*
+|--------------------------------------------------------------------------
+| BRANDING HORIZONTAL ANGKRINGAN
+|--------------------------------------------------------------------------
+*/
+
+.angkringan-login-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 16px;
+
+    width: fit-content;
+    max-width: 100%;
+
+    margin: 0 auto 28px;
+
+    animation: angkringan-brand-enter 1s ease-out both;
+}
+
+/*
+|--------------------------------------------------------------------------
+| LOGO GERObAK
+|--------------------------------------------------------------------------
+*/
+
+.angkringan-login-brand-logo {
+    display: block;
+
+    width: 76px;
+    height: 76px;
+
+    flex-shrink: 0;
+
+    object-fit: contain;
+
+    filter:
+        drop-shadow(
+            0 4px 12px rgba(232, 170, 69, 0.25)
+        );
+}
+
+/*
+|--------------------------------------------------------------------------
+| NAMA ANGKRINGAN TERAS MALAM
+|--------------------------------------------------------------------------
+*/
+
+.angkringan-login-brand-name {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+
+    text-align: left;
+
+    color: #FFF4E3 !important;
+
+    font-family:
+        'Pacifico',
+        'Segoe Script',
+        cursive !important;
+
+    font-size: 23px;
+    font-weight: 400;
+    line-height: 1.5;
+
+    letter-spacing: 0;
+
+    text-shadow:
+        0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.angkringan-login-brand-name > span {
+    display: block;
+    white-space: nowrap;
+}
+
+.angkringan-brand-initial {
+    font-family:
+        'Dancing Script',
+        'Segoe Script',
+        cursive !important;
+
+    font-size: 1.35em;
+    font-weight: 700;
+}
+
+/*
+|--------------------------------------------------------------------------
+| ANIMASI BRANDING
+|--------------------------------------------------------------------------
+*/
+
+@keyframes angkringan-brand-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-12px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
+| JUDUL SELAMAT DATANG
+|--------------------------------------------------------------------------
+*/
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-simple-header-heading {
+    color: var(--login-cream) !important;
+
+    margin-top: 0;
+
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: 0;
+}
+
+.angkringan-login-heading {
+    display: block;
+
+    color: #FFF4E3 !important;
+
+    font-family:
+        'Pacifico',
+        'Segoe Script',
+        cursive !important;
+
+    font-size: clamp(28px, 4vw, 36px);
+    font-weight: 400;
+    line-height: 1.5;
+
+    text-align: center;
+
+    text-shadow:
+        0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-simple-header-subheading {
+    color: var(--login-muted) !important;
+
+    font-family:
+        'Plus Jakarta Sans',
+        system-ui,
+        sans-serif;
+
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.7;
+
+    margin-top: 10px;
+}
+
+/*
+|--------------------------------------------------------------------------
+| ANIMASI FORM LOGIN
+|--------------------------------------------------------------------------
+*/
+
+.fi-simple-main
+form[wire\:submit="authenticate"] {
+    animation:
+        angkringan-slide-up 0.8s ease-out 0.15s both;
+}
+
+@keyframes angkringan-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes angkringan-slide-up {
+    from {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
+| LABEL EMAIL DAN PASSWORD
+|--------------------------------------------------------------------------
+*/
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+form label,
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+form label span,
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+form .fi-fo-field-wrp-label,
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+form .fi-fo-field-wrp-label span {
+    color: #FFFFFF !important;
+
+    font-size: 14px;
+    font-weight: 600;
+
+    text-shadow:
+        0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+form label sup {
+    color: #FCA5A5 !important;
+}
+
+/*
+|--------------------------------------------------------------------------
+| INPUT TRANSPARAN
+|--------------------------------------------------------------------------
+*/
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-input-wrp {
+    min-height: 48px;
+
+    background: rgba(30, 20, 13, 0.35) !important;
+
+    border: 1px solid rgba(255, 230, 195, 0.60);
+    border-radius: 12px;
+
+    box-shadow: none !important;
+
+    transition:
+        border-color 0.25s ease,
+        background-color 0.25s ease,
+        box-shadow 0.25s ease;
+}
+
+/*
+|--------------------------------------------------------------------------
+| GLOW KETIKA INPUT AKTIF
+|--------------------------------------------------------------------------
+*/
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-input-wrp:focus-within {
+    border-color: var(--login-amber) !important;
+
+    background: rgba(30, 20, 13, 0.55) !important;
+
+    box-shadow:
+        0 0 0 3px rgba(232, 170, 69, 0.12),
+        0 0 18px rgba(232, 170, 69, 0.12) !important;
+}
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-input {
+    min-height: 46px;
+
+    background: transparent !important;
+    color: #FFFFFF !important;
+
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 14px;
+
+    caret-color: #FFFFFF;
+}
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-input::placeholder {
+    color: rgba(255, 244, 227, 0.65);
+}
+
+/* Autofill browser */
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-input:-webkit-autofill {
+    -webkit-text-fill-color: #FFFFFF !important;
+
+    -webkit-box-shadow:
+        0 0 0 1000px #302117 inset !important;
+}
+
+/*
+|--------------------------------------------------------------------------
+| SHOW / HIDE PASSWORD
+|--------------------------------------------------------------------------
+*/
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-input-wrp button,
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-input-wrp button svg {
+    color: var(--login-cream) !important;
+}
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-input-wrp button:hover {
+    color: var(--login-amber) !important;
+}
+
+/*
+|--------------------------------------------------------------------------
+| INGAT SAYA
+|--------------------------------------------------------------------------
+*/
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+input[type="checkbox"] {
+    accent-color: var(--login-terracotta);
+}
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+label:has(input[type="checkbox"]),
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+label:has(input[type="checkbox"]) span {
+    color: var(--login-cream) !important;
+
+    font-size: 13px;
+    font-weight: 500;
+}
+
+/*
+|--------------------------------------------------------------------------
+| LINK LUPA PASSWORD
+|--------------------------------------------------------------------------
+*/
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+form a,
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+form a span,
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+form .fi-link,
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+form .fi-link span {
+    color: var(--login-amber) !important;
+
+    font-size: 13px;
+    font-weight: 700;
+
+    transition: color 0.2s ease;
+}
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+form a:hover,
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+form a:hover span {
+    color: #FFFFFF !important;
+}
+
+/*
+|--------------------------------------------------------------------------
+| TOMBOL MASUK
+|--------------------------------------------------------------------------
+*/
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+button[type="submit"] {
+    width: 100%;
+    min-height: 48px;
+
+    background: var(--login-terracotta) !important;
+    color: #FFFFFF !important;
+
+    border: none !important;
+    border-radius: 12px;
+
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 800;
+
+    box-shadow: none !important;
+
+    transition:
+        background-color 0.25s ease,
+        transform 0.25s ease,
+        box-shadow 0.25s ease;
+}
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+button[type="submit"] span {
+    color: #FFFFFF !important;
+
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+button[type="submit"]:hover:not(:disabled) {
+    background: var(--login-terracotta-dark) !important;
+
+    transform: translateY(-2px);
+
+    box-shadow:
+        0 8px 24px rgba(198, 106, 61, 0.30) !important;
+}
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+button[type="submit"]:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+button[type="submit"]:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/*
+|--------------------------------------------------------------------------
+| VALIDASI FORM
+|--------------------------------------------------------------------------
+*/
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-input-wrp.fi-invalid {
+    border-color: #F87171 !important;
+}
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-input-wrp.fi-invalid:focus-within {
+    border-color: #F87171 !important;
+
+    box-shadow:
+        0 0 0 3px rgba(248, 113, 113, 0.15) !important;
+}
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-fo-field-wrp-error-message,
+
+.fi-simple-main:has(form[wire\:submit="authenticate"])
+.fi-fo-field-wrp-error-message * {
+    color: #FCA5A5 !important;
+}
+
+/*
+|--------------------------------------------------------------------------
+| FOOTER LOGIN
+|--------------------------------------------------------------------------
+*/
+
+.angkringan-login-footer {
+    margin-top: 24px;
+
+    color: #EAD7C8 !important;
+
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.8;
+
+    letter-spacing: 0.5px;
+
+    animation:
+        angkringan-fade-in 0.8s ease-out 0.3s both;
+}
+
+/*
+|--------------------------------------------------------------------------
+| RESPONSIVE MOBILE
+|--------------------------------------------------------------------------
+*/
+
+@media (max-width: 640px) {
+
+    .fi-simple-layout:has(form[wire\:submit="authenticate"])
+    .fi-simple-main-ctn {
+        padding: 24px;
+    }
+
+    .fi-simple-main:has(form[wire\:submit="authenticate"]) {
+        max-width: 400px !important;
+    }
+
+    .angkringan-login-brand {
+        gap: 12px;
+        margin-bottom: 24px;
+    }
+
+    .angkringan-login-brand-logo {
+        width: 62px;
+        height: 62px;
+    }
+
+    .angkringan-login-brand-name {
+        font-size: 19px;
+    }
+
+    .angkringan-login-heading {
+        font-size: 30px;
+    }
+
+    .fi-simple-main:has(form[wire\:submit="authenticate"])
+    .fi-input {
+        font-size: 16px;
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
+| ACCESSIBILITY - REDUCED MOTION
+|--------------------------------------------------------------------------
+*/
+
+@media (prefers-reduced-motion: reduce) {
+
+    .fi-simple-layout:has(form[wire\:submit="authenticate"])::before,
+
+    .fi-simple-main:has(form[wire\:submit="authenticate"]),
+
+    .fi-simple-main:has(form[wire\:submit="authenticate"]) * {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .fi-simple-main:has(form[wire\:submit="authenticate"])
+    button[type="submit"] {
+        transform: none !important;
+    }
+}

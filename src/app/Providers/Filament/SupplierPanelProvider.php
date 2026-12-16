@@ -8,7 +8,6 @@ use App\Filament\Supplier\Resources\LaporanRestokResource;
 use App\Filament\Supplier\Resources\PesananRestokResource;
 use App\Filament\Supplier\Widgets\PesananRestokTerbaru;
 use App\Filament\Supplier\Widgets\RingkasanSupplier;
-use DiogoGPinto\AuthUIEnhancer\AuthUIEnhancerPlugin;
 use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -47,8 +46,8 @@ class SupplierPanelProvider extends PanelProvider
             | AUTENTIKASI
             |--------------------------------------------------------------------------
             |
-            | Tetap menggunakan autentikasi
-            | berdasarkan role yang sudah ada.
+            | Menggunakan halaman login yang sama dengan Admin.
+            | Pengguna diarahkan berdasarkan role dan hak akses.
             |
             */
 
@@ -58,22 +57,12 @@ class SupplierPanelProvider extends PanelProvider
             |--------------------------------------------------------------------------
             | BRANDING
             |--------------------------------------------------------------------------
-            |
-            | Login:
-            | Menggunakan branding teks angkringantm.
-            |
-            | Setelah login:
-            | Menggunakan logo gerobak dan tulisan
-            | Angkringan Teras Malam.
-            |
             */
 
-            ->brandName('angkringantm')
+            ->brandName('Angkringan Teras Malam')
 
             ->brandLogo(
-                fn () => request()->is('supplier/login')
-                    ? null
-                    : view('filament.admin.brand')
+                fn () => view('filament.admin.brand')
             )
 
             ->brandLogoHeight('72px')
@@ -83,14 +72,9 @@ class SupplierPanelProvider extends PanelProvider
             | TEMA PANEL SUPPLIER
             |--------------------------------------------------------------------------
             |
-            | Warna utama setelah login:
-            |
             | Espresso   : #38291F
             | Terracotta : #C66A3D
             | Cream      : #FAF8F4
-            |
-            | Halaman login memiliki penyesuaian
-            | warna biru tersendiri di bawah.
             |
             */
 
@@ -169,96 +153,41 @@ class SupplierPanelProvider extends PanelProvider
 
             /*
             |--------------------------------------------------------------------------
-            | CSS KHUSUS PANEL SUPPLIER
+            | CSS DASHBOARD DAN LOGIN SUPPLIER
             |--------------------------------------------------------------------------
             |
-            | Halaman login:
-            | Gunakan palette biru seperti semula.
+            | Dashboard menggunakan CSS Angkringan Admin.
+            | Login menggunakan CSS yang sama dengan Admin.
             |
-            | Halaman setelah login:
-            | Gunakan CSS espresso dan terracotta.
-            |
-            | Pengaturan menggunakan render hook,
-            | sehingga tidak perlu npm.
+            | Tidak menggunakan override warna biru
+            | maupun layout split-screen sebelumnya.
             |
             */
 
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
+                fn (): string =>
+                    '<link rel="stylesheet" href="' .
+                    e(asset('css/angkringan-admin.css')) .
+                    '?v=3">' .
+                    '<link rel="stylesheet" href="' .
+                    e(asset('css/angkringan-login.css')) .
+                    '?v=1">'
+            )
 
-                function (): string {
+            /*
+            |--------------------------------------------------------------------------
+            | FOOTER HALAMAN LOGIN
+            |--------------------------------------------------------------------------
+            */
 
-                    if (request()->is('supplier/login')) {
-                        return <<<'HTML'
-<style>
-    /*
-    |--------------------------------------------------------------------------
-    | LOGIN SUPPLIER - BLUE PRIMARY
-    |--------------------------------------------------------------------------
-    |
-    | Override palette primary khusus
-    | pada halaman login Supplier.
-    |
-    | Nilai menggunakan format RGB
-    | yang dipakai Filament V3.
-    |
-    */
-
-    :root {
-        --primary-50: 239, 246, 255 !important;
-        --primary-100: 219, 234, 254 !important;
-        --primary-200: 191, 219, 254 !important;
-        --primary-300: 147, 197, 253 !important;
-        --primary-400: 96, 165, 250 !important;
-        --primary-500: 59, 130, 246 !important;
-        --primary-600: 37, 99, 235 !important;
-        --primary-700: 29, 78, 216 !important;
-        --primary-800: 30, 64, 175 !important;
-        --primary-900: 30, 58, 138 !important;
-        --primary-950: 23, 37, 84 !important;
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | TOMBOL LOGIN
-    |--------------------------------------------------------------------------
-    |
-    | Warna biru khas Filament.
-    |
-    */
-
-    .fi-simple-layout .fi-btn-color-primary,
-    .fi-simple-main .fi-btn-color-primary {
-        background-color: #2563eb !important;
-        color: #ffffff !important;
-    }
-
-    .fi-simple-layout .fi-btn-color-primary:hover,
-    .fi-simple-main .fi-btn-color-primary:hover {
-        background-color: #1d4ed8 !important;
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | INPUT FOCUS
-    |--------------------------------------------------------------------------
-    |
-    | Border dan ring input kembali biru.
-    |
-    */
-
-    .fi-simple-layout .fi-input-wrp:focus-within,
-    .fi-simple-main .fi-input-wrp:focus-within {
-        --tw-ring-color: #2563eb;
-    }
-</style>
-HTML;
-                    }
-
-                    return '<link rel="stylesheet" href="' .
-                        asset('css/angkringan-admin.css') .
-                        '?v=3">';
-                }
+            ->renderHook(
+                PanelsRenderHook::AUTH_LOGIN_FORM_AFTER,
+                fn (): string => '
+                    <div class="angkringan-login-footer">
+                        Hemat · Nikmat · Bersahabat
+                    </div>
+                '
             )
 
             /*
@@ -430,27 +359,6 @@ HTML;
 HTML;
                 }
             )
-
-            /*
-            |--------------------------------------------------------------------------
-            | PLUGIN LOGIN SUPPLIER
-            |--------------------------------------------------------------------------
-            |
-            | Layout dua kolom dan background
-            | login tetap dipertahankan.
-            |
-            */
-
-            ->plugins([
-                AuthUIEnhancerPlugin::make()
-                    ->showEmptyPanelOnMobile(false)
-                    ->formPanelPosition('right')
-                    ->formPanelWidth('40%')
-                    ->emptyPanelBackgroundImageOpacity('70%')
-                    ->emptyPanelBackgroundImageUrl(
-                        'https://images.pexels.com/photos/6575786/pexels-photo-6575786.jpeg?auto=compress&cs=tinysrgb&w=1600'
-                    ),
-            ])
 
             /*
             |--------------------------------------------------------------------------

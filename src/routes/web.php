@@ -36,7 +36,18 @@ Livewire::setScriptRoute(function ($handle) {
     );
 });
 
-Route::get('/', fn () => view('welcome'));
+/*
+|--------------------------------------------------------------------------
+| Halaman Utama Angkringan Teras Malam
+|--------------------------------------------------------------------------
+|
+| Pengunjung langsung diarahkan ke panel Admin.
+| Jika belum login, Filament akan menampilkan halaman login.
+| Halaman Welcome Laravel tidak lagi digunakan.
+|
+*/
+
+Route::redirect('/', '/admin');
 
 /*
 |--------------------------------------------------------------------------

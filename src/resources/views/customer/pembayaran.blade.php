@@ -13,10 +13,10 @@
         && parse_url($deeplinkUrl, PHP_URL_HOST)
             === 'simulator.sandbox.midtrans.com';
 
-   $kembaliDariMidtrans =
-    $sandbox
-    && is_string(request()->query('order_id'))
-    && request()->query('order_id') === $pembayaran->reference;
+    $kembaliDariMidtrans =
+        $sandbox
+        && is_string(request()->query('order_id'))
+        && request()->query('order_id') === $pembayaran->reference;
 
     $nomor = $pesanan->number;
     $jumlahItem = (int) $pesanan->rincian->sum('quantity');
@@ -57,6 +57,13 @@
     $posisiStatus = $posisiStatus === false
         ? -1
         : $posisiStatus;
+
+    /*
+     * Apabila pesanan selesai, seluruh tahapan
+     * ditampilkan sebagai tahapan yang sudah dilalui.
+     */
+    $pesananSelesai =
+        $pesanan->status === \App\Models\Pesanan::SELESAI;
 @endphp
 
 <!DOCTYPE html>
@@ -64,19 +71,9 @@
 
 <head>
     <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1"
-    >
-
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-
-    <meta
-        name="csrf-token"
-        content="{{ csrf_token() }}"
-    >
-
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#38291F">
 
     <title>
@@ -84,16 +81,8 @@
         - Angkringan Teras Malam
     </title>
 
-    <link
-        rel="preconnect"
-        href="https://fonts.googleapis.com"
-    >
-
-    <link
-        rel="preconnect"
-        href="https://fonts.gstatic.com"
-        crossorigin
-    >
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
     <link
         href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Pacifico&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
@@ -954,7 +943,6 @@
 
         {{-- Branding --}}
         <header class="site-header">
-
             <div class="brand">
 
                 <div class="brand-icon">
@@ -983,14 +971,12 @@
             <div class="secure-label">
                 {{ $modeStatus ? '📋 Status Pesanan' : '🔒 QRIS Midtrans' }}
             </div>
-
         </header>
 
         <main>
 
             {{-- Judul halaman --}}
             <div class="page-intro">
-
                 <span class="eyebrow">
                     {{ $modeStatus ? '✦ INFORMASI PESANAN' : '✦ PEMBAYARAN DIGITAL' }}
                 </span>
@@ -1011,7 +997,6 @@
                         scan QRIS di bawah ini.
                     @endif
                 </p>
-
             </div>
 
             {{-- Identitas pesanan --}}
@@ -1028,7 +1013,6 @@
                 </div>
 
                 <div class="identity-table">
-
                     <span class="identity-label">
                         Nomor Meja
                     </span>
@@ -1036,7 +1020,6 @@
                     <strong class="identity-value">
                         Meja {{ $pesanan->meja?->number ?? '-' }}
                     </strong>
-
                 </div>
 
             </section>
@@ -1071,7 +1054,6 @@
                     <section class="card">
 
                         <div class="qris-head">
-
                             <span class="qris-brand">
                                 QRIS
                             </span>
@@ -1079,7 +1061,6 @@
                             <span class="qris-provider">
                                 Pembayaran via<br>Midtrans
                             </span>
-
                         </div>
 
                         <div class="amount">
@@ -1105,49 +1086,37 @@
                             @if ($pembayaran->qr_image_url)
 
                                 <div class="qr-frame">
-
                                     <img
                                         id="qr-image"
                                         src="{{ $pembayaran->qr_image_url }}"
                                         alt="Kode QRIS pembayaran Midtrans"
                                         referrerpolicy="no-referrer"
                                     >
-
                                 </div>
 
                                 <p class="qr-caption">
-
                                     @if ($sandbox)
-
                                         Gunakan simulator Midtrans
                                         untuk menyelesaikan pembayaran.
-
                                     @else
-
                                         Scan QRIS menggunakan aplikasi
                                         pembayaran yang mendukung QRIS.
-
                                     @endif
-
                                 </p>
 
                                 @if ($sandbox)
-
                                     <span class="sandbox-note">
                                         Mode Sandbox — tanpa uang asli.
                                     </span>
-
                                 @endif
 
                             @else
 
                                 <div class="qr-unavailable">
-
                                     QRIS belum tersedia.
 
                                     Gunakan tombol Cek Ulang Pembayaran
                                     atau hubungi kasir.
-
                                 </div>
 
                             @endif
@@ -1158,7 +1127,6 @@
                         <div class="timer-box">
 
                             <div>
-
                                 <span class="timer-title">
                                     ⏱ Sisa Waktu Pembayaran
                                 </span>
@@ -1166,7 +1134,6 @@
                                 <span class="timer-caption">
                                     Selesaikan sebelum waktu habis
                                 </span>
-
                             </div>
 
                             <strong
@@ -1195,7 +1162,6 @@
                         @if ($sandbox && $punyaDeeplink)
 
                             <ol class="instruction-list">
-
                                 <li>
                                     Klik Simulasi Pembayaran QRIS
                                     di bagian bawah halaman.
@@ -1216,13 +1182,11 @@
                                     Klik Cek Ulang Pembayaran
                                     jika status belum diperbarui.
                                 </li>
-
                             </ol>
 
                         @elseif ($sandbox)
 
                             <ol class="instruction-list">
-
                                 <li>
                                     Klik Simulasi Pembayaran QRIS
                                     di bagian bawah halaman.
@@ -1244,13 +1208,11 @@
                                     Klik Cek Ulang Pembayaran
                                     jika status belum diperbarui.
                                 </li>
-
                             </ol>
 
                         @else
 
                             <ol class="instruction-list">
-
                                 <li>
                                     Buka aplikasi pembayaran
                                     yang mendukung QRIS.
@@ -1280,7 +1242,6 @@
                                     Tunggu konfirmasi pembayaran
                                     dari Midtrans.
                                 </li>
-
                             </ol>
 
                         @endif
@@ -1315,7 +1276,7 @@
                             <div
                                 class="timeline-step
                                     {{ $loop->index <= $posisiStatus ? 'active' : '' }}
-                                    {{ $loop->index === $posisiStatus ? 'current' : '' }}"
+                                    {{ ! $pesananSelesai && $loop->index === $posisiStatus ? 'current' : '' }}"
                                 data-order-step="{{ $status }}"
                             >
 
@@ -1323,7 +1284,7 @@
 
                                     <div class="timeline-circle">
 
-                                        {{ $loop->index < $posisiStatus
+                                        {{ ($pesananSelesai || $loop->index < $posisiStatus)
                                             ? '✓'
                                             : $loop->iteration
                                         }}
@@ -1384,37 +1345,29 @@
                 </h2>
 
                 <div class="detail-row">
-
                     <span>Nama Pelanggan</span>
 
                     <span>
                         {{ $pesanan->customer_name ?? '-' }}
                     </span>
-
                 </div>
 
                 <div class="detail-row">
-
                     <span>Nomor Meja</span>
 
                     <span>
                         Meja {{ $pesanan->meja?->number ?? '-' }}
                     </span>
-
                 </div>
 
                 <div class="detail-row">
-
                     <span>Status Pesanan</span>
 
                     <span id="order-status">
-
                         {{ \App\Models\Pesanan::labelStatus(
                             (string) $pesanan->status
                         ) }}
-
                     </span>
-
                 </div>
 
                 <div class="section-divider"></div>
@@ -1428,13 +1381,11 @@
                     <div class="order-item">
 
                         <div>
-
                             <div class="order-item-name">
                                 {{ $item->product_name }}
                             </div>
 
                             <div class="order-item-meta">
-
                                 {{ $item->quantity }} ×
 
                                 Rp {{ number_format(
@@ -1443,28 +1394,22 @@
                                     ',',
                                     '.'
                                 ) }}
-
                             </div>
 
                             @if ($item->notes)
-
                                 <div class="order-item-meta">
                                     Catatan: {{ $item->notes }}
                                 </div>
-
                             @endif
-
                         </div>
 
                         <strong class="order-item-price">
-
                             Rp {{ number_format(
                                 (int) $item->line_total,
                                 0,
                                 ',',
                                 '.'
                             ) }}
-
                         </strong>
 
                     </div>
@@ -1475,28 +1420,21 @@
                 <div class="total-row">
 
                     <div class="total-row-line item-count">
-
                         <span>Jumlah Item</span>
-
                         <strong>{{ $jumlahItem }} Item</strong>
-
                     </div>
 
                     <div class="total-row-line">
-
                         <span>Total Pembayaran</span>
 
                         <strong>
-
                             Rp {{ number_format(
                                 (int) $pesanan->total_amount,
                                 0,
                                 ',',
                                 '.'
                             ) }}
-
                         </strong>
-
                     </div>
 
                 </div>
@@ -1504,11 +1442,9 @@
                 @if ($pesanan->notes)
 
                     <div class="customer-notes">
-
                         <strong>Catatan Pesanan</strong>
 
                         {{ $pesanan->notes }}
-
                     </div>
 
                 @endif
@@ -1575,9 +1511,7 @@
                             rel="noopener noreferrer"
                             class="action-button"
                         >
-
                             Simulasi Pembayaran QRIS
-
                         </a>
 
                         {{-- Simulator manual sebagai cadangan --}}
@@ -1590,9 +1524,7 @@
                                     id="copy-qr-button"
                                     class="sandbox-copy-link"
                                 >
-
                                     Salin Alamat QRIS
-
                                 </button>
 
                             </div>
@@ -1630,9 +1562,7 @@
                     class="action-button {{ $sandbox && ! $modeStatus ? 'secondary' : '' }}"
                     @if ($sudahDibayar) hidden @endif
                 >
-
                     ↻ Cek Ulang Pembayaran
-
                 </button>
 
                 {{-- Membuat QRIS baru --}}
@@ -1642,9 +1572,7 @@
                     class="action-button retry"
                     @if (! $bolehBuatUlang) hidden @endif
                 >
-
                     Buat QRIS Baru
-
                 </button>
 
                 {{-- Kembali ke halaman pembayaran --}}
@@ -1657,9 +1585,7 @@
                             ['nomor' => $nomor]
                         ) }}"
                     >
-
                         Kembali ke Halaman Pembayaran
-
                     </a>
 
                 @endif
@@ -1673,9 +1599,7 @@
                 memeriksa status kembali.
 
                 <div style="margin-top: 12px;">
-
                     © {{ date('Y') }} Angkringan Teras Malam
-
                 </div>
 
             </footer>
@@ -1745,11 +1669,8 @@
         const kembaliDariMidtrans = @json($kembaliDariMidtrans);
 
         let busy = false;
-
         let sudahBerhasil = @json($sudahDibayar);
-
         let statusFinal = @json($pembayaranFinal);
-
         let bolehBuatUlang = @json($bolehBuatUlang);
 
         /*
@@ -1802,10 +1723,6 @@
         |--------------------------------------------------------------------------
         | SALIN ALAMAT QRIS
         |--------------------------------------------------------------------------
-        |
-        | Digunakan sebagai cadangan apabila transaksi
-        | belum memiliki URL Deeplink dari Midtrans.
-        |
         */
 
         function salinDenganTextarea(teks) {
@@ -1813,7 +1730,6 @@
             const input = document.createElement('textarea');
 
             input.value = teks;
-
             input.style.position = 'fixed';
             input.style.left = '-9999px';
 
@@ -1825,21 +1741,14 @@
             let berhasilDisalin = false;
 
             try {
-
                 berhasilDisalin = document.execCommand('copy');
-
             } finally {
-
                 input.remove();
-
             }
 
             if (!berhasilDisalin) {
-
                 throw new Error('Clipboard tidak tersedia.');
-
             }
-
         }
 
         async function salinAlamatQris() {
@@ -1852,7 +1761,6 @@
                 );
 
                 return false;
-
             }
 
             const alamatQris = qrImage.src;
@@ -1865,21 +1773,15 @@
                 ) {
 
                     try {
-
                         await navigator.clipboard.writeText(
                             alamatQris
                         );
-
                     } catch (error) {
-
                         salinDenganTextarea(alamatQris);
-
                     }
 
                 } else {
-
                     salinDenganTextarea(alamatQris);
-
                 }
 
                 tampilkanPesanSandbox(
@@ -1898,24 +1800,13 @@
                 );
 
                 return false;
-
             }
-
         }
 
         /*
         |--------------------------------------------------------------------------
         | TOMBOL SIMULASI PEMBAYARAN
         |--------------------------------------------------------------------------
-        |
-        | Deeplink membuka halaman pembayaran Midtrans
-        | secara langsung pada tab yang sama.
-        |
-        | Simulator manual tetap tersedia apabila
-        | transaksi belum memiliki Deeplink.
-        |
-        | Tidak mengubah status pembayaran secara manual.
-        |
         */
 
         if (sandboxButton) {
@@ -1936,14 +1827,8 @@
                         );
 
                         return;
-
                     }
 
-                    /*
-                     * Apabila Deeplink tersedia,
-                     * browser langsung membuka
-                     * halaman transaksi Midtrans.
-                     */
                     if (
                         sandboxButton.dataset.deeplink === 'true'
                     ) {
@@ -1953,17 +1838,11 @@
                         );
 
                         return;
-
                     }
 
-                    /*
-                     * Simulator manual sebagai cadangan.
-                     */
                     salinAlamatQris();
-
                 }
             );
-
         }
 
         /*
@@ -1981,24 +1860,25 @@
                     copyQrButton.disabled = true;
 
                     try {
-
                         await salinAlamatQris();
-
                     } finally {
-
                         copyQrButton.disabled = false;
-
                     }
-
                 }
             );
-
         }
 
         /*
         |--------------------------------------------------------------------------
         | TIMELINE PESANAN
         |--------------------------------------------------------------------------
+        |
+        | Tahapan yang sudah dilalui berwarna hijau.
+        | Tahapan yang sedang berjalan berwarna terracotta.
+        |
+        | Jika status pesanan selesai, seluruh tahapan
+        | menjadi hijau dan menampilkan tanda centang.
+        |
         */
 
         function perbaruiTimeline(status) {
@@ -2012,6 +1892,8 @@
 
             const posisi = urutan.indexOf(status);
 
+            const pesananSelesai = status === 'selesai';
+
             document.querySelectorAll(
                 '[data-order-step]'
             ).forEach(element => {
@@ -2024,7 +1906,9 @@
                     posisi >= 0 && index <= posisi;
 
                 const sedangAktif =
-                    posisi >= 0 && index === posisi;
+                    !pesananSelesai
+                    && posisi >= 0
+                    && index === posisi;
 
                 element.classList.toggle(
                     'active',
@@ -2043,14 +1927,12 @@
                 if (circle) {
 
                     circle.textContent =
-                        posisi >= 0 && index < posisi
+                        posisi >= 0
+                        && (pesananSelesai || index < posisi)
                             ? '✓'
                             : String(index + 1);
-
                 }
-
             });
-
         }
 
         /*
@@ -2073,9 +1955,7 @@
                 || sudahBerhasil
                 || statusFinal
             ) {
-
                 return;
-
             }
 
             const sisa = Math.max(
@@ -2094,15 +1974,11 @@
             if (sisa === 0) {
 
                 if (qrImage) {
-
                     qrImage.hidden = true;
-
                 }
 
                 if (sandboxActions) {
-
                     sandboxActions.hidden = true;
-
                 }
 
                 tampilkanPesan(
@@ -2110,9 +1986,7 @@
                     'Klik Cek Ulang Pembayaran untuk ' +
                     'memastikan status dari Midtrans.'
                 );
-
             }
-
         }
 
         /*
@@ -2145,9 +2019,7 @@
                 retryButton.hidden = true;
 
                 if (paymentArea) {
-
                     paymentArea.hidden = true;
-
                 }
 
                 perbaruiTombolSandbox();
@@ -2158,13 +2030,10 @@
                 );
 
                 if (mode === 'pembayaran') {
-
                     window.location.replace(orderUrl);
-
                 }
 
                 return;
-
             }
 
             /*
@@ -2186,9 +2055,7 @@
                 checkButton.hidden = false;
 
                 if (paymentArea) {
-
                     paymentArea.hidden = true;
-
                 }
 
                 perbaruiTombolSandbox();
@@ -2200,7 +2067,6 @@
                 );
 
                 return;
-
             }
 
             /*
@@ -2217,9 +2083,7 @@
                 retryButton.hidden = true;
 
                 if (paymentArea) {
-
                     paymentArea.hidden = true;
-
                 }
 
                 perbaruiTombolSandbox();
@@ -2230,7 +2094,6 @@
                 );
 
                 return;
-
             }
 
             /*
@@ -2245,9 +2108,7 @@
             retryButton.hidden = true;
 
             if (paymentArea) {
-
                 paymentArea.hidden = false;
-
             }
 
             perbaruiTombolSandbox();
@@ -2264,9 +2125,7 @@
                     'Waktu QRIS sudah habis. Klik Cek Ulang ' +
                     'agar status diperiksa langsung ke Midtrans.'
                 );
-
             }
-
         }
 
         /*
@@ -2292,11 +2151,9 @@
                     || data.message
                     || 'Permintaan belum berhasil.'
                 );
-
             }
 
             return data;
-
         }
 
         /*
@@ -2314,9 +2171,7 @@
         ) {
 
             if (busy) {
-
                 return;
-
             }
 
             busy = true;
@@ -2333,7 +2188,6 @@
                         : statusUrl,
 
                     {
-
                         method: cekLangsungMidtrans
                             ? 'POST'
                             : 'GET',
@@ -2343,7 +2197,6 @@
                         cache: 'no-store',
 
                         headers: {
-
                             'Accept': 'application/json',
 
                             ...(cekLangsungMidtrans
@@ -2352,11 +2205,8 @@
                                 }
                                 : {}
                             ),
-
                         },
-
                     }
-
                 );
 
                 const data = await bacaJson(response);
@@ -2376,9 +2226,7 @@
 
                 checkButton.disabled = false;
                 retryButton.disabled = false;
-
             }
-
         }
 
         /*
@@ -2398,9 +2246,7 @@
                 || sudahBerhasil
                 || !bolehBuatUlang
             ) {
-
                 return;
-
             }
 
             busy = true;
@@ -2419,7 +2265,6 @@
                     retryUrl,
 
                     {
-
                         method: 'POST',
 
                         credentials: 'same-origin',
@@ -2427,19 +2272,13 @@
                         cache: 'no-store',
 
                         headers: {
-
                             'Accept': 'application/json',
-
                             'X-CSRF-TOKEN': csrf,
-
                             'Content-Type': 'application/json',
-
                         },
 
                         body: JSON.stringify({}),
-
                     }
-
                 );
 
                 const data = await bacaJson(response);
@@ -2449,7 +2288,6 @@
                     throw new Error(
                         'QRIS baru belum dapat ditampilkan.'
                     );
-
                 }
 
                 window.location.assign(
@@ -2469,9 +2307,7 @@
 
                 retryButton.disabled = false;
                 checkButton.disabled = false;
-
             }
-
         }
 
         /*
@@ -2539,11 +2375,8 @@
                     hitungWaktu();
 
                     periksaPembayaran(false);
-
                 }
-
             }
-
         );
 
         /*
@@ -2554,13 +2387,10 @@
         setInterval(
 
             () => {
-
                 periksaPembayaran(false);
-
             },
 
             5000
-
         );
 
     </script>
