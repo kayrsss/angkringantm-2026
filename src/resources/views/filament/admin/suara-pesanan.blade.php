@@ -53,7 +53,7 @@
     </div>
 
     <script
-        src="{{ asset('js/angkringan-notifikasi-suara.js') }}?v=4"
+        src="{{ asset('js/angkringan-notifikasi-suara.js') }}?v=6"
         data-navigate-once
     ></script>
 @endif

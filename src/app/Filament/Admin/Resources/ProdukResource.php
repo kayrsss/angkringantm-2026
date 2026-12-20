@@ -194,7 +194,7 @@ class ProdukResource extends Resource
                                 'image/webp',
                             ])
                             ->maxSize(2048)
-                            ->disk('public')
+                            ->disk(app()->environment('production') ? 's3' : 'public')
                             ->directory('products')
                             ->visibility('public')
                             ->imagePreviewHeight('200')
@@ -219,7 +219,7 @@ class ProdukResource extends Resource
             ->columns([
                 Tables\Columns\ImageColumn::make('image_path')
                     ->label('Foto')
-                    ->disk('public')
+                    ->disk(app()->environment('production') ? 's3' : 'public')
                     ->square()
                     ->size(50),
 
