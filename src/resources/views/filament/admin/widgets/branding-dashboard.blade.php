@@ -1,4 +1,5 @@
-@once
+<x-filament-widgets::widget>
+
     <style>
         /*
         |--------------------------------------------------------------------------
@@ -288,9 +289,7 @@
             }
         }
     </style>
-@endonce
 
-<x-filament-widgets::widget>
     <section
         class="atm-dashboard-banner"
         aria-label="Dashboard Angkringan Teras Malam"
@@ -328,4 +327,5 @@
             Admin / Kasir
         </span>
     </section>
+
 </x-filament-widgets::widget>

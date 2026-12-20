@@ -26,13 +26,24 @@
         $pembayaran->status === \App\Models\Pembayaran::BERHASIL
         && $pesanan->sudahDibayar();
 
+    /*
+     * Status pesanan berbeda dari status teknis
+     * pembayaran yang tercatat di Midtrans.
+     */
+    $pesananDibatalkan =
+        $pesanan->status === \App\Models\Pesanan::DIBATALKAN;
+
+    /*
+     * QRIS baru hanya boleh dibuat jika
+     * pesanan benar-benar kedaluwarsa.
+     */
     $bolehBuatUlang =
         $pesanan->status === \App\Models\Pesanan::KEDALUWARSA
         && $pembayaran->status === \App\Models\Pembayaran::KEDALUWARSA;
 
     $pembayaranGagal =
         $pembayaran->status === \App\Models\Pembayaran::GAGAL
-        || $pesanan->status === \App\Models\Pesanan::DIBATALKAN;
+        || $pesananDibatalkan;
 
     $pembayaranFinal =
         $sudahDibayar
@@ -58,12 +69,51 @@
         ? -1
         : $posisiStatus;
 
-    /*
-     * Apabila pesanan selesai, seluruh tahapan
-     * ditampilkan sebagai tahapan yang sudah dilalui.
-     */
     $pesananSelesai =
         $pesanan->status === \App\Models\Pesanan::SELESAI;
+
+    /*
+     * Akses struk Customer.
+     */
+    $tokenStrukSession = request()->session()->get(
+        'struk_customer.' . $nomor
+    );
+
+    $hashStrukTersimpan = $pesanan->receipt_access_token_hash;
+
+    $punyaAksesStruk =
+        is_string($tokenStrukSession)
+        && preg_match('/\A[a-f0-9]{64}\z/D', $tokenStrukSession) === 1
+        && is_string($hashStrukTersimpan)
+        && preg_match('/\A[a-f0-9]{64}\z/D', $hashStrukTersimpan) === 1
+        && hash_equals(
+            $hashStrukTersimpan,
+            hash('sha256', $tokenStrukSession)
+        );
+
+    /*
+     * Akses pembatalan Customer.
+     */
+    $idPembatalanSession = request()->session()->get(
+        'pembatalan_customer.' . $nomor
+    );
+
+    $bolehBatalkan =
+        ! $modeStatus
+        && $pesanan->status === \App\Models\Pesanan::MENUNGGU_PEMBAYARAN
+        && $pembayaran->status === \App\Models\Pembayaran::MENUNGGU
+        && is_int($idPembatalanSession)
+        && $idPembatalanSession === (int) $pesanan->getKey();
+
+    /*
+     * URL menu menggunakan token meja asal.
+     */
+    $tokenMeja = $pesanan->meja?->qr_token;
+
+    $urlKembaliMenu = is_string($tokenMeja)
+        && $tokenMeja !== ''
+            ? url('/menu/meja/' . rawurlencode($tokenMeja))
+            : null;
 @endphp
 
 <!DOCTYPE html>
@@ -145,11 +195,7 @@
             padding: 0 16px 35px;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | HEADER DAN BRANDING
-        |--------------------------------------------------------------------------
-        */
+        /* Branding */
 
         .site-header {
             display: flex;
@@ -190,7 +236,6 @@
             font-size: 15px;
             font-weight: 400;
             line-height: 1.45;
-            letter-spacing: 0;
             white-space: nowrap;
         }
 
@@ -222,11 +267,7 @@
             white-space: nowrap;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | JUDUL HALAMAN
-        |--------------------------------------------------------------------------
-        */
+        /* Judul halaman */
 
         .page-intro {
             margin: 5px 0 21px;
@@ -259,11 +300,7 @@
             line-height: 1.8;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | IDENTITAS PESANAN
-        |--------------------------------------------------------------------------
-        */
+        /* Identitas pesanan */
 
         .order-identity {
             display: grid;
@@ -296,6 +333,8 @@
             text-align: right;
             min-width: 64px;
         }
+
+        /* Badge status */
 
         .payment-state {
             display: flex;
@@ -332,11 +371,7 @@
             line-height: 1.5;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | KARTU UMUM
-        |--------------------------------------------------------------------------
-        */
+        /* Kartu umum */
 
         .card {
             background: var(--surface);
@@ -361,11 +396,7 @@
             color: var(--muted);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | KARTU QRIS
-        |--------------------------------------------------------------------------
-        */
+        /* Kartu QRIS */
 
         .qris-head {
             display: flex;
@@ -449,11 +480,7 @@
             line-height: 1.7;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | INFORMASI SANDBOX
-        |--------------------------------------------------------------------------
-        */
+        /* Informasi Sandbox */
 
         .sandbox-note {
             display: block;
@@ -502,11 +529,7 @@
             line-height: 1.7;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | COUNTDOWN
-        |--------------------------------------------------------------------------
-        */
+        /* Countdown */
 
         .timer-box {
             display: flex;
@@ -542,11 +565,7 @@
             white-space: nowrap;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | INSTRUKSI
-        |--------------------------------------------------------------------------
-        */
+        /* Petunjuk pembayaran */
 
         .instruction-list {
             list-style: none;
@@ -579,11 +598,7 @@
             font-weight: 800;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | TIMELINE STATUS PESANAN
-        |--------------------------------------------------------------------------
-        */
+        /* Timeline status pesanan */
 
         .timeline {
             margin-top: 6px;
@@ -669,11 +684,7 @@
             color: var(--terracotta-dark);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | DETAIL PESANAN
-        |--------------------------------------------------------------------------
-        */
+        /* Rincian pesanan */
 
         .detail-row {
             display: flex;
@@ -788,11 +799,7 @@
             white-space: pre-line;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | PESAN DAN TOMBOL AKSI
-        |--------------------------------------------------------------------------
-        */
+        /* Pesan dan tombol */
 
         .message {
             padding: 15px;
@@ -851,6 +858,16 @@
             background: #27724B;
         }
 
+        .action-button.cancel {
+            background: #FFFFFF;
+            color: var(--red);
+            border: 1px solid #E9B8B8;
+        }
+
+        .action-button.cancel:hover {
+            background: var(--red-light);
+        }
+
         .page-footer {
             text-align: center;
             color: var(--muted);
@@ -860,11 +877,7 @@
             max-width: 350px;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | RESPONSIVE
-        |--------------------------------------------------------------------------
-        */
+        /* Responsive */
 
         @media (max-width: 420px) {
             .app-shell {
@@ -935,6 +948,7 @@
     data-retry-url="{{ url('/pembayaran/' . $nomor . '/buat-ulang') }}"
     data-payment-url="{{ route('customer.pembayaran', ['nomor' => $nomor]) }}"
     data-order-url="{{ route('customer.pesanan.status', ['nomor' => $nomor]) }}"
+    data-cancel-url="{{ route('customer.pembayaran.batalkan', ['nomor' => $nomor]) }}"
     data-mode="{{ $modeStatus ? 'status' : 'pembayaran' }}"
     data-expires-at="{{ $pembayaran->expires_at?->toIso8601String() }}"
 >
@@ -943,6 +957,7 @@
 
         {{-- Branding --}}
         <header class="site-header">
+
             <div class="brand">
 
                 <div class="brand-icon">
@@ -971,22 +986,31 @@
             <div class="secure-label">
                 {{ $modeStatus ? '📋 Status Pesanan' : '🔒 QRIS Midtrans' }}
             </div>
+
         </header>
 
         <main>
 
-            {{-- Judul halaman --}}
+            {{-- Judul --}}
             <div class="page-intro">
+
                 <span class="eyebrow">
-                    {{ $modeStatus ? '✦ INFORMASI PESANAN' : '✦ PEMBAYARAN DIGITAL' }}
+                    {{ $modeStatus
+                        ? '✦ INFORMASI PESANAN'
+                        : '✦ PEMBAYARAN DIGITAL' }}
                 </span>
 
                 <h1>
-                    {{ $modeStatus ? 'Status Pesanan' : 'Pembayaran QRIS' }}
+                    {{ $modeStatus
+                        ? 'Status Pesanan'
+                        : 'Pembayaran QRIS' }}
                 </h1>
 
                 <p>
-                    @if ($modeStatus)
+                    @if ($pesananDibatalkan)
+                        Pesanan telah dibatalkan.
+                        Kamu bisa kembali ke menu untuk memesan lagi.
+                    @elseif ($modeStatus)
                         Pantau perkembangan pesananmu
                         sampai selesai disiapkan.
                     @elseif ($sandbox)
@@ -997,6 +1021,7 @@
                         scan QRIS di bawah ini.
                     @endif
                 </p>
+
             </div>
 
             {{-- Identitas pesanan --}}
@@ -1024,25 +1049,42 @@
 
             </section>
 
-            {{-- Status pembayaran --}}
+            {{-- Badge status --}}
             <div class="payment-state">
 
                 <span
                     id="payment-badge"
-                    class="badge {{ $sudahDibayar ? 'success' : ($bolehBuatUlang || $pembayaranGagal ? 'error' : '') }}"
+                    class="badge {{
+                        $sudahDibayar
+                            ? 'success'
+                            : (
+                                $bolehBuatUlang || $pembayaranGagal
+                                    ? 'error'
+                                    : ''
+                            )
+                    }}"
                 >
-                    {{ \App\Models\Pembayaran::labelStatus(
-                        (string) $pembayaran->status
-                    ) }}
+                    @if ($pesananDibatalkan)
+                        Dibatalkan
+                    @else
+                        {{ \App\Models\Pembayaran::labelStatus(
+                            (string) $pembayaran->status
+                        ) }}
+                    @endif
                 </span>
 
-                <span class="payment-state-caption">
-                    Status pembayaran pesanan
+                <span
+                    id="payment-state-caption"
+                    class="payment-state-caption"
+                >
+                    {{ $pesananDibatalkan
+                        ? 'Status pesanan'
+                        : 'Status pembayaran pesanan' }}
                 </span>
 
             </div>
 
-            {{-- Khusus halaman pembayaran QRIS --}}
+            {{-- Halaman pembayaran QRIS --}}
             @if (! $modeStatus)
 
                 <div
@@ -1050,7 +1092,6 @@
                     @if ($pembayaranFinal) hidden @endif
                 >
 
-                    {{-- Kartu utama QRIS --}}
                     <section class="card">
 
                         <div class="qris-head">
@@ -1064,7 +1105,6 @@
                         </div>
 
                         <div class="amount">
-
                             <span class="amount-label">
                                 Total yang Harus Dibayar
                             </span>
@@ -1077,10 +1117,9 @@
                                     '.'
                                 ) }}
                             </strong>
-
                         </div>
 
-                        {{-- Gambar QRIS --}}
+                        {{-- QRIS --}}
                         <div class="qr-area">
 
                             @if ($pembayaran->qr_image_url)
@@ -1123,7 +1162,7 @@
 
                         </div>
 
-                        {{-- Countdown pembayaran --}}
+                        {{-- Countdown --}}
                         <div class="timer-box">
 
                             <div>
@@ -1147,7 +1186,7 @@
 
                     </section>
 
-                    {{-- Petunjuk pembayaran --}}
+                    {{-- Petunjuk --}}
                     <section class="card">
 
                         <h2 class="card-heading">
@@ -1162,6 +1201,7 @@
                         @if ($sandbox && $punyaDeeplink)
 
                             <ol class="instruction-list">
+
                                 <li>
                                     Klik Simulasi Pembayaran QRIS
                                     di bagian bawah halaman.
@@ -1182,11 +1222,13 @@
                                     Klik Cek Ulang Pembayaran
                                     jika status belum diperbarui.
                                 </li>
+
                             </ol>
 
                         @elseif ($sandbox)
 
                             <ol class="instruction-list">
+
                                 <li>
                                     Klik Simulasi Pembayaran QRIS
                                     di bagian bawah halaman.
@@ -1208,11 +1250,13 @@
                                     Klik Cek Ulang Pembayaran
                                     jika status belum diperbarui.
                                 </li>
+
                             </ol>
 
                         @else
 
                             <ol class="instruction-list">
+
                                 <li>
                                     Buka aplikasi pembayaran
                                     yang mendukung QRIS.
@@ -1242,6 +1286,7 @@
                                     Tunggu konfirmasi pembayaran
                                     dari Midtrans.
                                 </li>
+
                             </ol>
 
                         @endif
@@ -1252,7 +1297,7 @@
 
             @endif
 
-            {{-- Khusus halaman status pesanan --}}
+            {{-- Timeline status pesanan --}}
             @if ($modeStatus)
 
                 <section class="card">
@@ -1283,12 +1328,12 @@
                                 <div class="timeline-marker">
 
                                     <div class="timeline-circle">
-
-                                        {{ ($pesananSelesai || $loop->index < $posisiStatus)
+                                        {{ (
+                                            $pesananSelesai
+                                            || $loop->index < $posisiStatus
+                                        )
                                             ? '✓'
-                                            : $loop->iteration
-                                        }}
-
+                                            : $loop->iteration }}
                                     </div>
 
                                     <div class="timeline-line"></div>
@@ -1387,7 +1432,6 @@
 
                             <div class="order-item-meta">
                                 {{ $item->quantity }} ×
-
                                 Rp {{ number_format(
                                     (int) $item->unit_price,
                                     0,
@@ -1416,12 +1460,13 @@
 
                 @endforeach
 
-                {{-- Ringkasan pembayaran --}}
                 <div class="total-row">
 
                     <div class="total-row-line item-count">
                         <span>Jumlah Item</span>
-                        <strong>{{ $jumlahItem }} Item</strong>
+                        <strong>
+                            {{ $jumlahItem }} Item
+                        </strong>
                     </div>
 
                     <div class="total-row-line">
@@ -1451,7 +1496,7 @@
 
             </section>
 
-            {{-- Informasi status pembayaran --}}
+            {{-- Pesan status --}}
             <div
                 id="message"
                 class="message"
@@ -1463,6 +1508,12 @@
 
                     Pembayaran berhasil diverifikasi Midtrans.
                     Pesananmu sedang ditangani oleh angkringan.
+
+                @elseif ($pesananDibatalkan)
+
+                    Pesanan telah dibatalkan.
+                    Reservasi stok sudah dilepaskan.
+                    Silakan kembali ke menu untuk memesan lagi.
 
                 @elseif ($bolehBuatUlang)
 
@@ -1484,10 +1535,10 @@
 
             </div>
 
-            {{-- Seluruh tombol aksi berada di bawah --}}
+            {{-- Tombol aksi --}}
             <div class="actions">
 
-                {{-- Khusus pembayaran Midtrans Sandbox --}}
+                {{-- Simulator Sandbox --}}
                 @if (
                     ! $modeStatus
                     && $sandbox
@@ -1500,7 +1551,6 @@
                         @if ($pembayaranFinal) hidden @endif
                     >
 
-                        {{-- Tombol utama simulasi --}}
                         <a
                             id="sandbox-button"
                             href="{{ $punyaDeeplink
@@ -1514,11 +1564,9 @@
                             Simulasi Pembayaran QRIS
                         </a>
 
-                        {{-- Simulator manual sebagai cadangan --}}
                         @if (! $punyaDeeplink)
 
                             <div class="sandbox-copy-wrapper">
-
                                 <button
                                     type="button"
                                     id="copy-qr-button"
@@ -1526,7 +1574,6 @@
                                 >
                                     Salin Alamat QRIS
                                 </button>
-
                             </div>
 
                         @endif
@@ -1537,7 +1584,6 @@
                             role="status"
                             aria-live="polite"
                         >
-
                             @if ($punyaDeeplink)
 
                                 Kamu akan diarahkan langsung ke
@@ -1545,10 +1591,10 @@
 
                             @else
 
-                                Tempelkan alamat QRIS pada simulator Midtrans.
+                                Tempelkan alamat QRIS pada
+                                simulator Midtrans.
 
                             @endif
-
                         </p>
 
                     </div>
@@ -1560,12 +1606,26 @@
                     type="button"
                     id="check-button"
                     class="action-button {{ $sandbox && ! $modeStatus ? 'secondary' : '' }}"
-                    @if ($sudahDibayar) hidden @endif
+                    @if ($sudahDibayar || $pesananDibatalkan) hidden @endif
                 >
                     ↻ Cek Ulang Pembayaran
                 </button>
 
-                {{-- Membuat QRIS baru --}}
+                {{-- Batalkan pesanan --}}
+                @if ($bolehBatalkan)
+
+                    <button
+                        type="button"
+                        id="cancel-button"
+                        class="action-button cancel"
+                        disabled
+                    >
+                        ✕ Batalkan Pesanan
+                    </button>
+
+                @endif
+
+                {{-- Buat QRIS baru --}}
                 <button
                     type="button"
                     id="retry-button"
@@ -1575,15 +1635,48 @@
                     Buat QRIS Baru
                 </button>
 
+                {{-- Kembali ke QR Menu meja asal --}}
+                @if ($urlKembaliMenu)
+
+                    <a
+                        id="kembali-menu-button"
+                        href="{{ $urlKembaliMenu }}"
+                        class="action-button retry"
+                        @if (! $pesananDibatalkan) hidden @endif
+                    >
+                        ← Kembali ke Menu
+                    </a>
+
+                @endif
+
+                {{-- Struk Customer --}}
+                @if ($punyaAksesStruk)
+
+                    <a
+                        id="lihat-struk-button"
+                        class="action-button"
+                        href="{{ route(
+                            'customer.struk.pesanan',
+                            ['nomor' => $nomor]
+                        ) }}"
+                        @if (! $sudahDibayar) hidden @endif
+                    >
+                        Lihat Struk
+                    </a>
+
+                @endif
+
                 {{-- Kembali ke halaman pembayaran --}}
                 @if ($modeStatus)
 
                     <a
+                        id="kembali-pembayaran-button"
                         class="action-button secondary"
                         href="{{ route(
                             'customer.pembayaran',
                             ['nomor' => $nomor]
                         ) }}"
+                        @if ($pesananDibatalkan) hidden @endif
                     >
                         Kembali ke Halaman Pembayaran
                     </a>
@@ -1592,7 +1685,6 @@
 
             </div>
 
-            {{-- Footer --}}
             <footer class="page-footer">
 
                 Simpan nomor pesananmu untuk
@@ -1610,11 +1702,8 @@
 
     <script>
         /*
-        |--------------------------------------------------------------------------
-        | KONFIGURASI ENDPOINT
-        |--------------------------------------------------------------------------
-        */
-
+         * Konfigurasi endpoint.
+         */
         const body = document.body;
 
         const statusUrl = body.dataset.statusUrl;
@@ -1622,6 +1711,7 @@
         const retryUrl = body.dataset.retryUrl;
         const paymentUrl = body.dataset.paymentUrl;
         const orderUrl = body.dataset.orderUrl;
+        const cancelUrl = body.dataset.cancelUrl;
         const mode = body.dataset.mode;
 
         const expiry = body.dataset.expiresAt
@@ -1632,24 +1722,46 @@
             'meta[name="csrf-token"]'
         ).content;
 
+        /*
+         * Elemen status.
+         */
         const badge = document.getElementById('payment-badge');
         const orderStatus = document.getElementById('order-status');
         const message = document.getElementById('message');
 
+        const paymentStateCaption = document.getElementById(
+            'payment-state-caption'
+        );
+
+        /*
+         * Tombol aksi.
+         */
         const checkButton = document.getElementById('check-button');
         const retryButton = document.getElementById('retry-button');
+        const cancelButton = document.getElementById('cancel-button');
 
+        const lihatStrukButton = document.getElementById(
+            'lihat-struk-button'
+        );
+
+        const kembaliMenuButton = document.getElementById(
+            'kembali-menu-button'
+        );
+
+        const kembaliPembayaranButton = document.getElementById(
+            'kembali-pembayaran-button'
+        );
+
+        /*
+         * Elemen QRIS.
+         */
         const paymentArea = document.getElementById('payment-area');
-
         const timer = document.getElementById('timer');
         const qrImage = document.getElementById('qr-image');
 
         /*
-        |--------------------------------------------------------------------------
-        | KOMPONEN SANDBOX
-        |--------------------------------------------------------------------------
-        */
-
+         * Elemen Sandbox.
+         */
         const sandboxActions = document.getElementById(
             'sandbox-actions'
         );
@@ -1668,19 +1780,21 @@
 
         const kembaliDariMidtrans = @json($kembaliDariMidtrans);
 
+        /*
+         * State halaman.
+         */
         let busy = false;
         let sudahBerhasil = @json($sudahDibayar);
         let statusFinal = @json($pembayaranFinal);
         let bolehBuatUlang = @json($bolehBuatUlang);
 
         /*
-        |--------------------------------------------------------------------------
-        | PESAN STATUS
-        |--------------------------------------------------------------------------
-        */
-
+         * Pesan status.
+         */
         function tampilkanPesan(teks) {
-            message.textContent = teks;
+            if (message) {
+                message.textContent = teks;
+            }
         }
 
         function tampilkanPesanSandbox(teks) {
@@ -1690,11 +1804,8 @@
         }
 
         /*
-        |--------------------------------------------------------------------------
-        | VALIDASI QRIS AKTIF
-        |--------------------------------------------------------------------------
-        */
-
+         * QRIS masih aktif.
+         */
         function qrisMasihAktif() {
             return Boolean(
                 qrImage
@@ -1706,11 +1817,9 @@
         }
 
         /*
-        |--------------------------------------------------------------------------
-        | VISIBILITAS TOMBOL SANDBOX
-        |--------------------------------------------------------------------------
-        */
-
+         * Tampilkan tombol simulator
+         * hanya selama QRIS aktif.
+         */
         function perbaruiTombolSandbox() {
             if (!sandboxActions) {
                 return;
@@ -1720,13 +1829,9 @@
         }
 
         /*
-        |--------------------------------------------------------------------------
-        | SALIN ALAMAT QRIS
-        |--------------------------------------------------------------------------
-        */
-
+         * Salin alamat QRIS.
+         */
         function salinDenganTextarea(teks) {
-
             const input = document.createElement('textarea');
 
             input.value = teks;
@@ -1747,14 +1852,14 @@
             }
 
             if (!berhasilDisalin) {
-                throw new Error('Clipboard tidak tersedia.');
+                throw new Error(
+                    'Clipboard tidak tersedia.'
+                );
             }
         }
 
         async function salinAlamatQris() {
-
             if (!qrisMasihAktif()) {
-
                 tampilkanPesanSandbox(
                     'QRIS sudah tidak aktif. ' +
                     'Silakan cek ulang pembayaran.'
@@ -1766,12 +1871,10 @@
             const alamatQris = qrImage.src;
 
             try {
-
                 if (
                     navigator.clipboard
                     && window.isSecureContext
                 ) {
-
                     try {
                         await navigator.clipboard.writeText(
                             alamatQris
@@ -1779,7 +1882,6 @@
                     } catch (error) {
                         salinDenganTextarea(alamatQris);
                     }
-
                 } else {
                     salinDenganTextarea(alamatQris);
                 }
@@ -1792,7 +1894,6 @@
                 return true;
 
             } catch (error) {
-
                 tampilkanPesanSandbox(
                     'Alamat QRIS belum berhasil disalin. ' +
                     'Klik kanan atau tekan lama gambar QRIS, ' +
@@ -1804,19 +1905,13 @@
         }
 
         /*
-        |--------------------------------------------------------------------------
-        | TOMBOL SIMULASI PEMBAYARAN
-        |--------------------------------------------------------------------------
-        */
-
+         * Simulator Sandbox.
+         */
         if (sandboxButton) {
-
             sandboxButton.addEventListener(
                 'click',
                 function (event) {
-
                     if (!qrisMasihAktif()) {
-
                         event.preventDefault();
 
                         perbaruiTombolSandbox();
@@ -1832,7 +1927,6 @@
                     if (
                         sandboxButton.dataset.deeplink === 'true'
                     ) {
-
                         tampilkanPesanSandbox(
                             'Membuka halaman pembayaran Midtrans...'
                         );
@@ -1845,18 +1939,10 @@
             );
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | TOMBOL SALIN ALAMAT QRIS
-        |--------------------------------------------------------------------------
-        */
-
         if (copyQrButton) {
-
             copyQrButton.addEventListener(
                 'click',
                 async function () {
-
                     copyQrButton.disabled = true;
 
                     try {
@@ -1869,20 +1955,9 @@
         }
 
         /*
-        |--------------------------------------------------------------------------
-        | TIMELINE PESANAN
-        |--------------------------------------------------------------------------
-        |
-        | Tahapan yang sudah dilalui berwarna hijau.
-        | Tahapan yang sedang berjalan berwarna terracotta.
-        |
-        | Jika status pesanan selesai, seluruh tahapan
-        | menjadi hijau dan menampilkan tanda centang.
-        |
-        */
-
+         * Timeline pesanan.
+         */
         function perbaruiTimeline(status) {
-
             const urutan = [
                 'dibuat',
                 'diterima',
@@ -1891,19 +1966,18 @@
             ];
 
             const posisi = urutan.indexOf(status);
-
             const pesananSelesai = status === 'selesai';
 
             document.querySelectorAll(
                 '[data-order-step]'
             ).forEach(element => {
-
                 const index = urutan.indexOf(
                     element.dataset.orderStep
                 );
 
                 const sudahDilalui =
-                    posisi >= 0 && index <= posisi;
+                    posisi >= 0
+                    && index <= posisi;
 
                 const sedangAktif =
                     !pesananSelesai
@@ -1925,10 +1999,12 @@
                 );
 
                 if (circle) {
-
                     circle.textContent =
                         posisi >= 0
-                        && (pesananSelesai || index < posisi)
+                        && (
+                            pesananSelesai
+                            || index < posisi
+                        )
                             ? '✓'
                             : String(index + 1);
                 }
@@ -1936,17 +2012,9 @@
         }
 
         /*
-        |--------------------------------------------------------------------------
-        | COUNTDOWN PEMBAYARAN
-        |--------------------------------------------------------------------------
-        |
-        | Countdown hanya mengatur tampilan QRIS.
-        | Status kedaluwarsa tetap dikonfirmasi Midtrans.
-        |
-        */
-
+         * Countdown QRIS.
+         */
         function hitungWaktu() {
-
             perbaruiTombolSandbox();
 
             if (
@@ -1960,7 +2028,9 @@
 
             const sisa = Math.max(
                 0,
-                Math.ceil((expiry - Date.now()) / 1000)
+                Math.ceil(
+                    (expiry - Date.now()) / 1000
+                )
             );
 
             const menit = Math.floor(sisa / 60);
@@ -1972,13 +2042,16 @@
                 String(detik).padStart(2, '0');
 
             if (sisa === 0) {
-
                 if (qrImage) {
                     qrImage.hidden = true;
                 }
 
                 if (sandboxActions) {
                     sandboxActions.hidden = true;
+                }
+
+                if (cancelButton) {
+                    cancelButton.hidden = true;
                 }
 
                 tampilkanPesan(
@@ -1990,25 +2063,111 @@
         }
 
         /*
-        |--------------------------------------------------------------------------
-        | STATUS PEMBAYARAN
-        |--------------------------------------------------------------------------
-        */
-
+         * Tampilkan status terbaru.
+         *
+         * Penting:
+         * Status DIBATALKAN pada pesanan
+         * diprioritaskan dibanding status teknis
+         * EXPIRE pada pembayaran Midtrans.
+         */
         function tampilkanStatus(data) {
+            const dibatalkan =
+                data.status_pesanan ===
+                    @json(\App\Models\Pesanan::DIBATALKAN);
 
-            badge.textContent = data.label_pembayaran;
+            const benarBenarExpired =
+                data.status_pesanan ===
+                    @json(\App\Models\Pesanan::KEDALUWARSA)
+                && data.status_pembayaran ===
+                    @json(\App\Models\Pembayaran::KEDALUWARSA);
+
+            badge.textContent = dibatalkan
+                ? 'Dibatalkan'
+                : data.label_pembayaran;
+
+            if (paymentStateCaption) {
+                paymentStateCaption.textContent = dibatalkan
+                    ? 'Status pesanan'
+                    : 'Status pembayaran pesanan';
+            }
 
             orderStatus.textContent = data.label_pesanan;
 
             perbaruiTimeline(data.status_pesanan);
 
             /*
-             * Pembayaran berhasil.
+             * Tombol kembali ke menu.
              */
+            if (kembaliMenuButton) {
+                kembaliMenuButton.hidden = !dibatalkan;
+            }
 
+            if (kembaliPembayaranButton) {
+                kembaliPembayaranButton.hidden = dibatalkan;
+            }
+
+            /*
+             * Status 1: DIBATALKAN.
+             *
+             * Jangan tampilkan Buat QRIS Baru
+             * meskipun pembayaran Midtrans
+             * berstatus expire.
+             */
+            if (dibatalkan) {
+                sudahBerhasil = false;
+                statusFinal = true;
+                bolehBuatUlang = false;
+
+                badge.className = 'badge error';
+
+                checkButton.hidden = true;
+                retryButton.hidden = true;
+
+                if (cancelButton) {
+                    cancelButton.hidden = true;
+                }
+
+                if (lihatStrukButton) {
+                    lihatStrukButton.hidden = true;
+                }
+
+                if (paymentArea) {
+                    paymentArea.hidden = true;
+                }
+
+                perbaruiTombolSandbox();
+
+                tampilkanPesan(
+                    'Pesanan telah dibatalkan. ' +
+                    'Reservasi stok sudah dilepaskan. ' +
+                    'Silakan kembali ke menu untuk memesan lagi.'
+                );
+
+                return;
+            }
+
+            /*
+             * Status tombol Batalkan Pesanan.
+             */
+            if (cancelButton) {
+                const masihMenunggu =
+                    data.status_pesanan ===
+                        @json(\App\Models\Pesanan::MENUNGGU_PEMBAYARAN)
+                    && data.status_pembayaran ===
+                        @json(\App\Models\Pembayaran::MENUNGGU);
+
+                cancelButton.hidden =
+                    !masihMenunggu
+                    || Boolean(
+                        expiry
+                        && Date.now() >= expiry
+                    );
+            }
+
+            /*
+             * Status 2: Pembayaran berhasil.
+             */
             if (data.berhasil) {
-
                 sudahBerhasil = true;
                 statusFinal = true;
                 bolehBuatUlang = false;
@@ -2017,6 +2176,14 @@
 
                 checkButton.hidden = true;
                 retryButton.hidden = true;
+
+                if (cancelButton) {
+                    cancelButton.hidden = true;
+                }
+
+                if (lihatStrukButton) {
+                    lihatStrukButton.hidden = false;
+                }
 
                 if (paymentArea) {
                     paymentArea.hidden = true;
@@ -2036,16 +2203,15 @@
                 return;
             }
 
+            if (lihatStrukButton) {
+                lihatStrukButton.hidden = true;
+            }
+
             /*
-             * QRIS telah dikonfirmasi kedaluwarsa.
+             * Status 3: Kedaluwarsa otomatis.
              */
-
-            const benarBenarExpired =
-                data.status_pembayaran === 'kedaluwarsa'
-                && data.status_pesanan === 'kedaluwarsa';
-
             if (benarBenarExpired) {
-
+                sudahBerhasil = false;
                 statusFinal = true;
                 bolehBuatUlang = true;
 
@@ -2053,6 +2219,10 @@
 
                 retryButton.hidden = false;
                 checkButton.hidden = false;
+
+                if (cancelButton) {
+                    cancelButton.hidden = true;
+                }
 
                 if (paymentArea) {
                     paymentArea.hidden = true;
@@ -2070,17 +2240,20 @@
             }
 
             /*
-             * Pembayaran gagal atau dibatalkan.
+             * Status 4: Pembayaran gagal.
              */
-
             if (data.gagal) {
-
+                sudahBerhasil = false;
                 statusFinal = true;
                 bolehBuatUlang = false;
 
                 badge.className = 'badge error';
 
                 retryButton.hidden = true;
+
+                if (cancelButton) {
+                    cancelButton.hidden = true;
+                }
 
                 if (paymentArea) {
                     paymentArea.hidden = true;
@@ -2097,9 +2270,9 @@
             }
 
             /*
-             * Pembayaran masih menunggu.
+             * Status 5: Menunggu pembayaran.
              */
-
+            sudahBerhasil = false;
             statusFinal = false;
             bolehBuatUlang = false;
 
@@ -2114,34 +2287,27 @@
             perbaruiTombolSandbox();
 
             if (!expiry || Date.now() < expiry) {
-
                 tampilkanPesan(
                     'Menunggu konfirmasi pembayaran Midtrans.'
                 );
-
             } else {
-
                 tampilkanPesan(
-                    'Waktu QRIS sudah habis. Klik Cek Ulang ' +
-                    'agar status diperiksa langsung ke Midtrans.'
+                    'Waktu QRIS sudah habis. ' +
+                    'Klik Cek Ulang Pembayaran agar ' +
+                    'status diperiksa langsung ke Midtrans.'
                 );
             }
         }
 
         /*
-        |--------------------------------------------------------------------------
-        | MEMBACA RESPONS BACKEND
-        |--------------------------------------------------------------------------
-        */
-
+         * Baca respons backend.
+         */
         async function bacaJson(response) {
-
             const data = await response.json().catch(
                 () => ({})
             );
 
             if (!response.ok) {
-
                 const kesalahanValidasi = data.errors
                     ? Object.values(data.errors).flat()[0]
                     : null;
@@ -2157,19 +2323,11 @@
         }
 
         /*
-        |--------------------------------------------------------------------------
-        | PERIKSA PEMBAYARAN
-        |--------------------------------------------------------------------------
-        |
-        | false = membaca status dari database.
-        | true  = meminta pengecekan langsung ke Midtrans.
-        |
-        */
-
+         * Periksa status pembayaran.
+         */
         async function periksaPembayaran(
             cekLangsungMidtrans = false
         ) {
-
             if (busy) {
                 return;
             }
@@ -2179,21 +2337,21 @@
             checkButton.disabled = true;
             retryButton.disabled = true;
 
+            if (cancelButton) {
+                cancelButton.disabled = true;
+            }
+
             try {
-
                 const response = await fetch(
-
                     cekLangsungMidtrans
                         ? checkUrl
                         : statusUrl,
-
                     {
                         method: cekLangsungMidtrans
                             ? 'POST'
                             : 'GET',
 
                         credentials: 'same-origin',
-
                         cache: 'no-store',
 
                         headers: {
@@ -2214,33 +2372,27 @@
                 tampilkanStatus(data);
 
             } catch (error) {
-
                 tampilkanPesan(
                     error.message
                     || 'Koneksi terganggu. Coba lagi.'
                 );
 
             } finally {
-
                 busy = false;
 
                 checkButton.disabled = false;
                 retryButton.disabled = false;
+
+                if (cancelButton) {
+                    cancelButton.disabled = false;
+                }
             }
         }
 
         /*
-        |--------------------------------------------------------------------------
-        | MEMBUAT QRIS BARU
-        |--------------------------------------------------------------------------
-        |
-        | Tetap menggunakan pesanan yang sama.
-        | Backend membuat referensi pembayaran baru.
-        |
-        */
-
+         * Membuat QRIS baru.
+         */
         async function buatQrisBaru() {
-
             if (
                 busy
                 || sudahBerhasil
@@ -2254,21 +2406,20 @@
             retryButton.disabled = true;
             checkButton.disabled = true;
 
+            if (cancelButton) {
+                cancelButton.disabled = true;
+            }
+
             tampilkanPesan(
                 'Sedang meminta QRIS baru ke Midtrans...'
             );
 
             try {
-
                 const response = await fetch(
-
                     retryUrl,
-
                     {
                         method: 'POST',
-
                         credentials: 'same-origin',
-
                         cache: 'no-store',
 
                         headers: {
@@ -2284,7 +2435,6 @@
                 const data = await bacaJson(response);
 
                 if (!data.payment_url) {
-
                     throw new Error(
                         'QRIS baru belum dapat ditampilkan.'
                     );
@@ -2295,27 +2445,118 @@
                 );
 
             } catch (error) {
-
                 tampilkanPesan(
                     error.message
                     || 'Gagal membuat QRIS baru.'
                 );
 
             } finally {
-
                 busy = false;
 
                 retryButton.disabled = false;
                 checkButton.disabled = false;
+
+                if (cancelButton) {
+                    cancelButton.disabled = false;
+                }
             }
         }
 
         /*
-        |--------------------------------------------------------------------------
-        | EVENT TOMBOL
-        |--------------------------------------------------------------------------
-        */
+         * Batalkan pesanan Customer.
+         */
+        async function batalkanPesanan() {
+            if (
+                !cancelButton
+                || !cancelUrl
+                || busy
+                || sudahBerhasil
+                || statusFinal
+                || (expiry && Date.now() >= expiry)
+            ) {
+                return;
+            }
 
+            const konfirmasi = window.confirm(
+                'Yakin ingin membatalkan pesanan ini?\n\n' +
+                'Transaksi pembayaran akan dihentikan ' +
+                'dan pesanan tidak bisa dibayar lagi.'
+            );
+
+            if (!konfirmasi) {
+                return;
+            }
+
+            busy = true;
+
+            cancelButton.disabled = true;
+            checkButton.disabled = true;
+            retryButton.disabled = true;
+
+            tampilkanPesan(
+                'Sedang membatalkan transaksi di Midtrans...'
+            );
+
+            try {
+                const response = await fetch(
+                    cancelUrl,
+                    {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        cache: 'no-store',
+
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrf,
+                            'Content-Type': 'application/json',
+                        },
+
+                        body: JSON.stringify({}),
+                    }
+                );
+
+                const data = await bacaJson(response);
+
+                /*
+                 * Redirect ke status pesanan.
+                 *
+                 * Status Dibatalkan dan Kedaluwarsa
+                 * ditampilkan sesuai hasil backend.
+                 */
+                if (
+                    data.berhasil === true
+                    && [
+                        @json(\App\Models\Pesanan::DIBATALKAN),
+                        @json(\App\Models\Pesanan::KEDALUWARSA)
+                    ].includes(data.status_pesanan)
+                ) {
+                    window.location.replace(orderUrl);
+                    return;
+                }
+
+                tampilkanPesan(
+                    data.message
+                    || 'Pembatalan belum dikonfirmasi.'
+                );
+
+            } catch (error) {
+                tampilkanPesan(
+                    error.message
+                    || 'Gagal meminta pembatalan pesanan.'
+                );
+
+            } finally {
+                busy = false;
+
+                cancelButton.disabled = false;
+                checkButton.disabled = false;
+                retryButton.disabled = false;
+            }
+        }
+
+        /*
+         * Event tombol.
+         */
         checkButton.addEventListener(
             'click',
             () => periksaPembayaran(true)
@@ -2326,24 +2567,24 @@
             buatQrisBaru
         );
 
+        if (cancelButton) {
+            cancelButton.disabled = false;
+
+            cancelButton.addEventListener(
+                'click',
+                batalkanPesanan
+            );
+        }
+
         /*
-        |--------------------------------------------------------------------------
-        | INISIALISASI HALAMAN
-        |--------------------------------------------------------------------------
-        */
-
+         * Inisialisasi halaman.
+         */
         hitungWaktu();
-
         perbaruiTombolSandbox();
 
         /*
-         * Apabila pelanggan kembali melalui callback
-         * Midtrans, lakukan pemeriksaan langsung ke API.
-         *
-         * Parameter callback tidak menentukan apakah
-         * pembayaran berhasil atau gagal.
+         * Periksa status ketika halaman dibuka.
          */
-
         periksaPembayaran(
             kembaliDariMidtrans
             && !statusFinal
@@ -2351,29 +2592,21 @@
         );
 
         /*
-         * Countdown setiap satu detik.
+         * Countdown setiap detik.
          */
-
         setInterval(
             hitungWaktu,
             1000
         );
 
         /*
-         * Perbarui status saat pelanggan kembali
-         * dari tab simulator Midtrans.
+         * Periksa status ketika tab dibuka lagi.
          */
-
         document.addEventListener(
-
             'visibilitychange',
-
             () => {
-
                 if (!document.hidden) {
-
                     hitungWaktu();
-
                     periksaPembayaran(false);
                 }
             }
@@ -2381,20 +2614,18 @@
 
         /*
          * Polling database setiap lima detik.
-         * Tidak langsung memanggil API Midtrans.
          */
-
         setInterval(
-
             () => {
                 periksaPembayaran(false);
             },
-
             5000
         );
-
     </script>
 
-</body>
+    @if ($sandbox)
+        <script src="{{ asset('js/angkringan-sinkronisasi-pembayaran.js') }}"></script>
+    @endif
 
+</body>
 </html>

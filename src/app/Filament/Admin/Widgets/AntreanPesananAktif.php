@@ -42,7 +42,7 @@ class AntreanPesananAktif extends BaseWidget
 
             ->description(
                 'Pesanan yang sudah dibayar dan sedang ditangani. ' .
-                'Pesanan paling lama ditampilkan lebih dahulu.'
+                'Antrean diprioritaskan berdasarkan waktu pembayaran berhasil.'
             )
 
             /*
@@ -89,7 +89,18 @@ class AntreanPesananAktif extends BaseWidget
 
                     ->withCount('rincian')
 
-                    ->orderBy('created_at', 'asc')
+                    /*
+                     * FIFO berdasarkan waktu pembayaran.
+                     * Data tanpa paid_at ditempatkan terakhir.
+                     * Jika waktunya sama, gunakan ID terkecil.
+                     */
+                    ->orderByRaw(
+                        'CASE WHEN orders.paid_at IS NULL THEN 1 ELSE 0 END ASC'
+                    )
+
+                    ->orderBy('orders.paid_at', 'asc')
+
+                    ->orderBy('orders.id', 'asc')
 
                     ->limit(5)
             )
@@ -191,13 +202,14 @@ class AntreanPesananAktif extends BaseWidget
                     ),
 
                 Tables\Columns\TextColumn::make(
-                    'created_at'
+                    'paid_at'
                 )
-                    ->label('Waktu Pesanan')
+                    ->label('Waktu Pembayaran')
                     ->dateTime(
-                        'd/m/Y H:i',
+                        'd/m/Y H:i:s',
                         'Asia/Jakarta'
-                    ),
+                    )
+                    ->placeholder('-'),
             ])
 
             /*

@@ -41,6 +41,8 @@ class AdminPanelProvider extends PanelProvider
 
             ->login(LoginBerdasarkanRole::class)
             ->passwordReset()
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('15s')
             ->profile(
                 \App\Filament\Pages\Auth\EditProfile::class,
                 isSimple: false
@@ -240,6 +242,22 @@ class AdminPanelProvider extends PanelProvider
                     '<link rel="stylesheet" href="' .
                     e(asset('css/angkringan-login.css')) .
                     '?v=1">'
+            )
+
+            /*
+            |--------------------------------------------------------------------------
+            | KONTROL NOTIFIKASI SUARA PESANAN
+            |--------------------------------------------------------------------------
+            |
+            | Tombol speaker ditampilkan pada navbar Admin.
+            | Pemutaran suara diproses oleh browser.
+            | Mendukung navigasi SPA Filament.
+            |
+            */
+
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_AFTER,
+                fn () => view('filament.admin.suara-pesanan')
             )
 
             /*

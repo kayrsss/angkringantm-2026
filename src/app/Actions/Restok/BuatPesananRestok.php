@@ -7,11 +7,16 @@ use App\Models\Pemasok;
 use App\Models\PesananRestok;
 use App\Models\RiwayatAktivitas;
 use App\Models\User;
+use Filament\Facades\Filament;
+use Filament\Notifications\DatabaseNotification;
+use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class BuatPesananRestok
 {
@@ -265,11 +270,169 @@ class BuatPesananRestok
                 'ip_address' => request()->ip(),
             ]);
 
+            /*
+             |--------------------------------------------------------------------------
+             | NOTIFIKASI PESANAN RESTOK SUPPLIER
+             |--------------------------------------------------------------------------
+             |
+             | Notifikasi dikirim setelah transaksi
+             | database berhasil di-commit.
+             |
+             | Jika transaksi gagal atau rollback,
+             | notifikasi tidak akan dikirim.
+             |
+             */
+
+            $pesananId = (int) $pesanan->getKey();
+
+            DB::afterCommit(function () use (
+                $pesananId
+            ): void {
+                try {
+                    $this->kirimNotifikasiSupplier(
+                        $pesananId
+                    );
+                } catch (Throwable $exception) {
+                    // Kesalahan notifikasi dicatat.
+                    // Pesanan yang berhasil disimpan
+                    // tidak dibatalkan.
+                    report($exception);
+                }
+            });
+
             return $pesanan->load([
                 'pemasok',
                 'rincian',
             ]);
 
         }, 3);
+    }
+
+    /*
+     |--------------------------------------------------------------------------
+     | PENGIRIMAN NOTIFIKASI SUPPLIER
+     |--------------------------------------------------------------------------
+     */
+
+    private function kirimNotifikasiSupplier(
+        int $pesananId
+    ): void {
+
+        // Ambil pesanan yang telah disimpan.
+        $pesanan = PesananRestok::query()
+            ->find($pesananId);
+
+        if ($pesanan === null) {
+            return;
+        }
+
+        // Notifikasi khusus pesanan baru.
+        if (
+            $pesanan->status !== PesananRestok::DIAJUKAN
+        ) {
+            return;
+        }
+
+        /*
+         * Tentukan akun penerima.
+         *
+         * Hanya akun dengan role supplier
+         * yang menerima notifikasi restok.
+         */
+        $penerima = User::query()
+            ->whereHas(
+                'roles',
+                function (Builder $query): void {
+                    $query->where(
+                        'name',
+                        'supplier'
+                    );
+                }
+            )
+            ->get();
+
+        if ($penerima->isEmpty()) {
+            return;
+        }
+
+        $panelSupplier = Filament::getPanel(
+            'supplier'
+        );
+
+        $totalPembayaran = 'Rp ' . number_format(
+            (int) $pesanan->total_amount,
+            0,
+            ',',
+            '.'
+        );
+
+        /*
+         * Kirim notifikasi ke setiap akun
+         * Supplier yang memiliki akses panel.
+         */
+        foreach ($penerima as $pengguna) {
+
+            if (
+                ! $pengguna->canAccessPanel(
+                    $panelSupplier
+                )
+            ) {
+                continue;
+            }
+
+            try {
+                $notifikasi = Notification::make()
+                    ->title('Pesanan Restok Baru')
+                    ->body(
+                        'Ada pesanan restok baru dari Admin/Kasir.' .
+                        "\n\n" .
+                        'Nomor: ' . $pesanan->number .
+                        "\n\n" .
+                        'Total: ' . $totalPembayaran .
+                        "\n\n" .
+                        'Status: Diajukan'
+                    )
+                    ->icon('heroicon-o-shopping-cart')
+                    ->success();
+
+                /*
+                 * Pertahankan format notifikasi
+                 * database bawaan Filament.
+                 */
+                $data = $notifikasi->getDatabaseMessage();
+
+                /*
+                 * Metadata pesanan restok.
+                 */
+                $data['angkringan'] = [
+                    'event' => 'pesanan_restok_masuk',
+
+                    'restock_order_id' =>
+                        (int) $pesanan->getKey(),
+
+                    'restock_order_number' =>
+                        (string) $pesanan->number,
+
+                    'status' =>
+                        (string) $pesanan->status,
+
+                    'total_amount' =>
+                        (int) $pesanan->total_amount,
+                ];
+
+                /*
+                 * Simpan notifikasi langsung
+                 * ke tabel notifications.
+                 */
+                $pengguna->notifyNow(
+                    new DatabaseNotification($data)
+                );
+
+            } catch (Throwable $exception) {
+                // Gagal mengirim kepada satu akun
+                // tidak menghentikan penerima lain.
+                report($exception);
+            }
+        }
     }
 }

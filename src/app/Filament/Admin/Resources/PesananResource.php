@@ -24,11 +24,17 @@ use Illuminate\Validation\ValidationException;
 class PesananResource extends Resource
 {
     protected static ?string $model = Pesanan::class;
+
     protected static ?string $navigationIcon = 'heroicon-o-shopping-cart';
+
     protected static ?string $navigationGroup = 'Transaksi';
+
     protected static ?string $navigationLabel = 'Pesanan';
+
     protected static ?string $modelLabel = 'Pesanan';
+
     protected static ?string $pluralModelLabel = 'Daftar Pesanan';
+
     protected static ?int $navigationSort = 1;
 
     protected static function bolehMengakses(): bool
@@ -105,11 +111,16 @@ class PesananResource extends Resource
             return Pembayaran::BERHASIL;
         }
 
-        return (string) ($riwayat->sortByDesc('id')->first()?->status ?? 'belum_ada');
+        return (string) (
+            $riwayat->sortByDesc('id')->first()?->status
+            ?? 'belum_ada'
+        );
     }
 
-    protected static function ubahStatus(Pesanan $record, string $statusTujuan): void
-    {
+    protected static function ubahStatus(
+        Pesanan $record,
+        string $statusTujuan
+    ): void {
         $pengguna = auth()->user();
 
         abort_unless(
@@ -124,7 +135,11 @@ class PesananResource extends Resource
             Pesanan::SELESAI,
         ], true), 422);
 
-        DB::transaction(function () use ($record, $statusTujuan, $pengguna): void {
+        DB::transaction(function () use (
+            $record,
+            $statusTujuan,
+            $pengguna
+        ): void {
             $pesanan = Pesanan::query()
                 ->whereKey($record->getKey())
                 ->lockForUpdate()
@@ -132,13 +147,15 @@ class PesananResource extends Resource
 
             if (! $pesanan->bolehUbahStatusKe($statusTujuan)) {
                 throw ValidationException::withMessages([
-                    'status' => 'Urutan status tidak sesuai atau pesanan sudah berubah. Muat ulang halaman.',
+                    'status' =>
+                        'Urutan status tidak sesuai atau pesanan sudah berubah. Muat ulang halaman.',
                 ]);
             }
 
             if (! static::pembayaranLunas($pesanan)) {
                 throw ValidationException::withMessages([
-                    'status' => 'QRIS belum terverifikasi berhasil dengan nominal yang sesuai.',
+                    'status' =>
+                        'QRIS belum terverifikasi berhasil dengan nominal yang sesuai.',
                 ]);
             }
 
@@ -147,7 +164,8 @@ class PesananResource extends Resource
 
             // BR-05: stok fisik berkurang hanya pada status Selesai.
             if ($statusTujuan === Pesanan::SELESAI) {
-                $rincian = $pesanan->rincian()->get(['product_id', 'quantity']);
+                $rincian = $pesanan->rincian()
+                    ->get(['product_id', 'quantity']);
 
                 if ($rincian->isEmpty()) {
                     throw ValidationException::withMessages([
@@ -155,12 +173,19 @@ class PesananResource extends Resource
                     ]);
                 }
 
-                $jumlahPerProduk = $rincian->groupBy('product_id')
-                    ->map(fn ($baris): int => (int) $baris->sum('quantity'));
+                $jumlahPerProduk = $rincian
+                    ->groupBy('product_id')
+                    ->map(
+                        fn ($baris): int =>
+                            (int) $baris->sum('quantity')
+                    );
 
-                $productIds = $jumlahPerProduk->keys()
+                $productIds = $jumlahPerProduk
+                    ->keys()
                     ->map(fn ($id): int => (int) $id)
-                    ->sort()->values()->all();
+                    ->sort()
+                    ->values()
+                    ->all();
 
                 if (in_array(0, $productIds, true)) {
                     throw ValidationException::withMessages([
@@ -176,7 +201,8 @@ class PesananResource extends Resource
 
                 if ($produk->count() !== count($productIds)) {
                     throw ValidationException::withMessages([
-                        'status' => 'Ada produk pesanan yang tidak ditemukan.',
+                        'status' =>
+                            'Ada produk pesanan yang tidak ditemukan.',
                     ]);
                 }
 
@@ -184,14 +210,21 @@ class PesananResource extends Resource
                     ->whereIn('product_id', $productIds)
                     ->orderBy('product_id')
                     ->lockForUpdate()
-                    ->get()->keyBy('product_id');
+                    ->get()
+                    ->keyBy('product_id');
 
                 foreach ($jumlahPerProduk as $productId => $jumlah) {
                     $stok = $stokPerProduk->get((int) $productId);
 
-                    if ($jumlah < 1 || $stok === null || (int) $stok->quantity < $jumlah) {
+                    if (
+                        $jumlah < 1
+                        || $stok === null
+                        || (int) $stok->quantity < $jumlah
+                    ) {
                         throw ValidationException::withMessages([
-                            'status' => 'Stok produk #' . $productId . ' tidak cukup untuk menyelesaikan pesanan.',
+                            'status' =>
+                                'Stok produk #' . $productId .
+                                ' tidak cukup untuk menyelesaikan pesanan.',
                         ]);
                     }
                 }
@@ -201,7 +234,9 @@ class PesananResource extends Resource
                     $stokSebelum = (int) $stok->quantity;
                     $stokSesudah = $stokSebelum - $jumlah;
 
-                    $stok->update(['quantity' => $stokSesudah]);
+                    $stok->update([
+                        'quantity' => $stokSesudah,
+                    ]);
 
                     MutasiStok::create([
                         'product_id' => (int) $productId,
@@ -211,7 +246,8 @@ class PesananResource extends Resource
                         'quantity_after' => $stokSesudah,
                         'reference_type' => Pesanan::class,
                         'reference_id' => $pesanan->id,
-                        'reason' => 'Penjualan pesanan ' . $pesanan->number,
+                        'reason' =>
+                            'Penjualan pesanan ' . $pesanan->number,
                         'created_by' => $pengguna->id,
                     ]);
 
@@ -224,7 +260,9 @@ class PesananResource extends Resource
                 }
             }
 
-            $perubahanPesanan = ['status' => $statusTujuan];
+            $perubahanPesanan = [
+                'status' => $statusTujuan,
+            ];
 
             if ($statusTujuan === Pesanan::SELESAI) {
                 $perubahanPesanan['completed_at'] = now();
@@ -237,7 +275,9 @@ class PesananResource extends Resource
                 'action' => 'status_change',
                 'entity_type' => 'order',
                 'entity_id' => $pesanan->id,
-                'before' => ['status' => $statusLama],
+                'before' => [
+                    'status' => $statusLama,
+                ],
                 'after' => [
                     'status' => $statusTujuan,
                     'stock_changes' => $perubahanStok,
@@ -246,12 +286,16 @@ class PesananResource extends Resource
             ]);
 
             foreach ($perubahanStok as $item) {
-                app(SinkronkanPeringatanStok::class)->jalankan($item['product_id']);
+                app(SinkronkanPeringatanStok::class)
+                    ->jalankan($item['product_id']);
             }
         }, 3);
 
         Notification::make()
-            ->title('Status pesanan diubah menjadi ' . Pesanan::labelStatus($statusTujuan) . '.')
+            ->title(
+                'Status pesanan diubah menjadi ' .
+                Pesanan::labelStatus($statusTujuan) . '.'
+            )
             ->success()
             ->send();
     }
@@ -269,55 +313,80 @@ class PesananResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('number')
                     ->label('Nomor Pesanan')
-                    ->searchable()->copyable(),
+                    ->searchable()
+                    ->copyable(),
 
                 Tables\Columns\TextColumn::make('customer_name')
                     ->label('Nama Customer')
-                    ->searchable()->placeholder('-'),
+                    ->searchable()
+                    ->placeholder('-'),
 
                 Tables\Columns\TextColumn::make('meja.number')
-                    ->label('Meja')->placeholder('-'),
+                    ->label('Meja')
+                    ->placeholder('-'),
 
                 Tables\Columns\TextColumn::make('rincian_count')
                     ->label('Jenis Menu'),
 
                 Tables\Columns\TextColumn::make('total_amount')
                     ->label('Total Pesanan')
-                    ->formatStateUsing(fn ($state): string => static::formatRupiah($state))
+                    ->formatStateUsing(
+                        fn ($state): string =>
+                            static::formatRupiah($state)
+                    )
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('status')
-                    ->label('Status Pesanan')->badge()
-                    ->formatStateUsing(fn ($state): string => Pesanan::labelStatus((string) $state))
-                    ->color(fn ($state): string => match ($state) {
-                        Pesanan::SELESAI => 'success',
-                        Pesanan::DIBATALKAN, Pesanan::KEDALUWARSA => 'danger',
-                        Pesanan::MENUNGGU_PEMBAYARAN => 'warning',
-                        Pesanan::DIPROSES => 'warning',
-                        default => 'info',
-                    }),
+                    ->label('Status Pesanan')
+                    ->badge()
+                    ->formatStateUsing(
+                        fn ($state): string =>
+                            Pesanan::labelStatus((string) $state)
+                    )
+                    ->color(
+                        fn ($state): string => match ($state) {
+                            Pesanan::SELESAI => 'success',
+                            Pesanan::DIBATALKAN,
+                            Pesanan::KEDALUWARSA => 'danger',
+                            Pesanan::MENUNGGU_PEMBAYARAN => 'warning',
+                            Pesanan::DIPROSES => 'warning',
+                            default => 'info',
+                        }
+                    ),
 
                 Tables\Columns\TextColumn::make('status_pembayaran')
                     ->label('Pembayaran')
-                    ->getStateUsing(fn (Pesanan $record): string => static::statusPembayaran($record))
+                    ->getStateUsing(
+                        fn (Pesanan $record): string =>
+                            static::statusPembayaran($record)
+                    )
                     ->badge()
-                    ->formatStateUsing(fn ($state): string => $state === 'belum_ada'
-                        ? 'Belum Ada'
-                        : Pembayaran::labelStatus((string) $state))
-                    ->color(fn ($state): string => match ($state) {
-                        Pembayaran::BERHASIL => 'success',
-                        Pembayaran::GAGAL, Pembayaran::KEDALUWARSA => 'danger',
-                        default => 'warning',
-                    }),
+                    ->formatStateUsing(
+                        fn ($state): string =>
+                            $state === 'belum_ada'
+                                ? 'Belum Ada'
+                                : Pembayaran::labelStatus((string) $state)
+                    )
+                    ->color(
+                        fn ($state): string => match ($state) {
+                            Pembayaran::BERHASIL => 'success',
+                            Pembayaran::GAGAL,
+                            Pembayaran::KEDALUWARSA => 'danger',
+                            default => 'warning',
+                        }
+                    ),
 
                 Tables\Columns\TextColumn::make('created_at')
-                    ->label('Waktu Pesanan')->dateTime('d/m/Y H:i')->sortable(),
+                    ->label('Waktu Pesanan')
+                    ->dateTime('d/m/Y H:i')
+                    ->sortable(),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('status')
                     ->label('Status Pesanan')
                     ->options([
-                        Pesanan::MENUNGGU_PEMBAYARAN => 'Menunggu Pembayaran',
+                        Pesanan::MENUNGGU_PEMBAYARAN =>
+                            'Menunggu Pembayaran',
                         Pesanan::DIBUAT => 'Dibuat',
                         Pesanan::DITERIMA => 'Diterima',
                         Pesanan::DIPROSES => 'Diproses',
@@ -325,7 +394,8 @@ class PesananResource extends Resource
                         Pesanan::DIBATALKAN => 'Dibatalkan',
                         Pesanan::KEDALUWARSA => 'Kedaluwarsa',
                         Pesanan::DIBAYAR => 'Dibayar (Status Lama)',
-                        Pesanan::SIAP_DIANTAR => 'Siap Diantar (Status Lama)',
+                        Pesanan::SIAP_DIANTAR =>
+                            'Siap Diantar (Status Lama)',
                     ]),
             ])
             ->actions([
@@ -333,101 +403,228 @@ class PesananResource extends Resource
                     ->label('Lihat Detail')
                     ->icon('heroicon-o-eye')
                     ->color('info')
-                    ->modalHeading(fn (Pesanan $record): string => 'Detail Pesanan ' . $record->number)
+                    ->modalHeading(
+                        fn (Pesanan $record): string =>
+                            'Detail Pesanan ' . $record->number
+                    )
                     ->modalWidth('5xl')
                     ->infolist([
-                        Infolists\Components\Section::make('Informasi Pesanan')
+                        Infolists\Components\Section::make(
+                            'Informasi Pesanan'
+                        )
                             ->schema([
                                 Infolists\Components\TextEntry::make('number')
-                                    ->label('Nomor Pesanan')->copyable(),
+                                    ->label('Nomor Pesanan')
+                                    ->copyable(),
+
                                 Infolists\Components\TextEntry::make('customer_name')
-                                    ->label('Nama Customer')->placeholder('-'),
+                                    ->label('Nama Customer')
+                                    ->placeholder('-'),
+
                                 Infolists\Components\TextEntry::make('meja.number')
-                                    ->label('Meja')->placeholder('-'),
+                                    ->label('Meja')
+                                    ->placeholder('-'),
+
                                 Infolists\Components\TextEntry::make('status')
-                                    ->label('Status Pesanan')->badge()
-                                    ->formatStateUsing(fn ($state): string => Pesanan::labelStatus((string) $state)),
+                                    ->label('Status Pesanan')
+                                    ->badge()
+                                    ->formatStateUsing(
+                                        fn ($state): string =>
+                                            Pesanan::labelStatus((string) $state)
+                                    ),
+
                                 Infolists\Components\TextEntry::make('created_at')
-                                    ->label('Waktu Pesanan')->dateTime('d/m/Y H:i'),
+                                    ->label('Waktu Pesanan')
+                                    ->dateTime('d/m/Y H:i'),
+
                                 Infolists\Components\TextEntry::make('total_amount')
                                     ->label('Total Pembayaran')
-                                    ->formatStateUsing(fn ($state): string => static::formatRupiah($state)),
-                                Infolists\Components\TextEntry::make('notes')
-                                    ->label('Catatan Customer')->placeholder('-')->columnSpanFull(),
-                            ])->columns(2),
+                                    ->formatStateUsing(
+                                        fn ($state): string =>
+                                            static::formatRupiah($state)
+                                    ),
 
-                        Infolists\Components\Section::make('Daftar Menu yang Dipesan')
+                                Infolists\Components\TextEntry::make('notes')
+                                    ->label('Catatan Customer')
+                                    ->placeholder('-')
+                                    ->columnSpanFull(),
+                            ])
+                            ->columns(2),
+
+                        Infolists\Components\Section::make(
+                            'Daftar Menu yang Dipesan'
+                        )
                             ->schema([
                                 Infolists\Components\RepeatableEntry::make('rincian')
                                     ->label('Item Pesanan')
                                     ->schema([
                                         Infolists\Components\TextEntry::make('product_name')
                                             ->label('Nama Menu'),
+
                                         Infolists\Components\TextEntry::make('quantity')
                                             ->label('Jumlah'),
+
                                         Infolists\Components\TextEntry::make('unit_price')
                                             ->label('Harga Satuan')
-                                            ->formatStateUsing(fn ($state): string => static::formatRupiah($state)),
+                                            ->formatStateUsing(
+                                                fn ($state): string =>
+                                                    static::formatRupiah($state)
+                                            ),
+
                                         Infolists\Components\TextEntry::make('line_total')
                                             ->label('Subtotal')
-                                            ->formatStateUsing(fn ($state): string => static::formatRupiah($state)),
+                                            ->formatStateUsing(
+                                                fn ($state): string =>
+                                                    static::formatRupiah($state)
+                                            ),
+
                                         Infolists\Components\TextEntry::make('notes')
-                                            ->label('Catatan Item')->placeholder('-')->columnSpanFull(),
-                                    ])->columns(4)->columnSpanFull(),
+                                            ->label('Catatan Item')
+                                            ->placeholder('-')
+                                            ->columnSpanFull(),
+                                    ])
+                                    ->columns(4)
+                                    ->columnSpanFull(),
                             ]),
 
-                        Infolists\Components\Section::make('Informasi Pembayaran')
+                        Infolists\Components\Section::make(
+                            'Informasi Pembayaran'
+                        )
                             ->schema([
                                 Infolists\Components\RepeatableEntry::make('riwayatPembayaran')
                                     ->label('Riwayat Pembayaran')
                                     ->schema([
                                         Infolists\Components\TextEntry::make('reference')
                                             ->label('Referensi Midtrans'),
+
                                         Infolists\Components\TextEntry::make('provider_transaction_id')
-                                            ->label('ID Transaksi PG')->placeholder('-'),
+                                            ->label('ID Transaksi PG')
+                                            ->placeholder('-'),
+
                                         Infolists\Components\TextEntry::make('method')
                                             ->label('Metode'),
+
                                         Infolists\Components\TextEntry::make('status')
-                                            ->label('Status')->badge()
-                                            ->formatStateUsing(fn ($state): string => Pembayaran::labelStatus((string) $state)),
+                                            ->label('Status')
+                                            ->badge()
+                                            ->formatStateUsing(
+                                                fn ($state): string =>
+                                                    Pembayaran::labelStatus((string) $state)
+                                            ),
+
                                         Infolists\Components\TextEntry::make('amount')
                                             ->label('Nominal')
-                                            ->formatStateUsing(fn ($state): string => static::formatRupiah($state)),
-                                    ])->columns(2)->columnSpanFull(),
+                                            ->formatStateUsing(
+                                                fn ($state): string =>
+                                                    static::formatRupiah($state)
+                                            ),
+                                    ])
+                                    ->columns(2)
+                                    ->columnSpanFull(),
                             ]),
                     ]),
 
+                /*
+                 |--------------------------------------------------------------------------
+                 | REV-STRUK-01
+                 | Tombol Cetak Struk Pembayaran
+                 |--------------------------------------------------------------------------
+                 |
+                 | Hanya tampil untuk QRIS yang sudah berhasil
+                 | dan nominalnya sesuai total pesanan.
+                 |
+                 | Struk dibuka melalui route khusus Admin/Kasir
+                 | dalam tab browser baru.
+                 |
+                 */
+
+                Tables\Actions\Action::make('cetakStruk')
+                    ->label('Cetak Struk')
+                    ->icon('heroicon-o-printer')
+                    ->color('gray')
+                    ->visible(
+                        fn (Pesanan $record): bool =>
+                            static::bolehMengakses()
+                            && static::pembayaranLunas($record)
+                    )
+                    ->url(
+                        fn (Pesanan $record): string =>
+                            route(
+                                'admin.struk.pesanan',
+                                ['nomor' => $record->number]
+                            )
+                    )
+                    ->openUrlInNewTab(),
+
+                /*
+                 |--------------------------------------------------------------------------
+                 | Status Berikutnya
+                 |--------------------------------------------------------------------------
+                 */
+
                 // Sesuai BR-04: Dibuat -> Diterima -> Diproses.
                 Tables\Actions\Action::make('statusBerikutnya')
-                    ->label(fn (Pesanan $record): string => match ($record->status) {
-                        Pesanan::DIBUAT => 'Terima Pesanan',
-                        Pesanan::DITERIMA => 'Mulai Proses',
-                        default => 'Lanjutkan',
-                    })
+                    ->label(
+                        fn (Pesanan $record): string =>
+                            match ($record->status) {
+                                Pesanan::DIBUAT => 'Terima Pesanan',
+                                Pesanan::DITERIMA => 'Mulai Proses',
+                                default => 'Lanjutkan',
+                            }
+                    )
                     ->icon('heroicon-o-arrow-right-circle')
                     ->color('primary')
-                    ->visible(fn (Pesanan $record): bool =>
-                        static::bolehMengakses()
-                        && in_array($record->status, [Pesanan::DIBUAT, Pesanan::DITERIMA], true))
-                    ->action(fn (Pesanan $record) => static::ubahStatus(
-                        $record,
-                        $record->status === Pesanan::DIBUAT
-                            ? Pesanan::DITERIMA
-                            : Pesanan::DIPROSES
-                    )),
+                    ->visible(
+                        fn (Pesanan $record): bool =>
+                            static::bolehMengakses()
+                            && in_array(
+                                $record->status,
+                                [
+                                    Pesanan::DIBUAT,
+                                    Pesanan::DITERIMA,
+                                ],
+                                true
+                            )
+                    )
+                    ->action(
+                        fn (Pesanan $record) =>
+                            static::ubahStatus(
+                                $record,
+                                $record->status === Pesanan::DIBUAT
+                                    ? Pesanan::DITERIMA
+                                    : Pesanan::DIPROSES
+                            )
+                    ),
+
+                /*
+                 |--------------------------------------------------------------------------
+                 | Selesaikan Pesanan
+                 |--------------------------------------------------------------------------
+                 */
 
                 // Sesuai BR-05: stok dikurangi saat Diproses -> Selesai.
                 Tables\Actions\Action::make('selesaikan')
                     ->label('Selesaikan')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
-                    ->visible(fn (Pesanan $record): bool =>
-                        static::bolehMengakses() && $record->status === Pesanan::DIPROSES)
+                    ->visible(
+                        fn (Pesanan $record): bool =>
+                            static::bolehMengakses()
+                            && $record->status === Pesanan::DIPROSES
+                    )
                     ->requiresConfirmation()
                     ->modalHeading('Selesaikan Pesanan?')
-                    ->modalDescription('Stok produk akan dikurangi sesuai pesanan, dan mutasi penjualan dicatat.')
+                    ->modalDescription(
+                        'Stok produk akan dikurangi sesuai pesanan, dan mutasi penjualan dicatat.'
+                    )
                     ->modalSubmitActionLabel('Ya, Selesaikan')
-                    ->action(fn (Pesanan $record) => static::ubahStatus($record, Pesanan::SELESAI)),
+                    ->action(
+                        fn (Pesanan $record) =>
+                            static::ubahStatus(
+                                $record,
+                                Pesanan::SELESAI
+                            )
+                    ),
             ])
             ->bulkActions([]);
     }

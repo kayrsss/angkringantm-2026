@@ -1,5 +1,9 @@
 <?php
 
+
+use App\Http\Controllers\Customer\BatalkanPesananCustomerController;
+use App\Http\Controllers\Admin\CetakStrukController;
+use App\Http\Controllers\Admin\NotifikasiSuaraController;
 use App\Http\Controllers\Customer\BuatUlangQrisController;
 use App\Http\Controllers\Customer\CekUlangPembayaranController;
 use App\Http\Controllers\Customer\CheckoutCustomerController;
@@ -47,7 +51,44 @@ Livewire::setScriptRoute(function ($handle) {
 |
 */
 
-Route::redirect('/', '/admin');
+Route::redirect('/', '/admin/login');
+
+/*
+|--------------------------------------------------------------------------
+| Notifikasi Suara Admin/Kasir
+|--------------------------------------------------------------------------
+*/
+
+Route::get(
+    '/admin/notifikasi-suara',
+    NotifikasiSuaraController::class
+)
+    ->middleware([
+        'auth:web',
+        'throttle:30,1,notifikasi-suara-admin',
+    ])
+    ->name('admin.notifikasi-suara');
+
+/*
+|--------------------------------------------------------------------------
+| Cetak Struk Pembayaran Admin/Kasir
+|--------------------------------------------------------------------------
+|
+| Controller memeriksa role Admin/Kasir serta pembayaran QRIS
+| berhasil dengan nominal yang sesuai sebelum menampilkan struk.
+|
+*/
+
+Route::get(
+    '/admin/struk/{nomor}',
+    CetakStrukController::class
+)
+    ->where('nomor', 'ORD-[0-9A-HJKMNP-TV-Z]{26}')
+    ->middleware([
+        'auth:web',
+        'throttle:30,1',
+    ])
+    ->name('admin.struk.pesanan');
 
 /*
 |--------------------------------------------------------------------------
@@ -421,7 +462,7 @@ Route::get(
         'nomor',
         'ORD-[0-9A-HJKMNP-TV-Z]{26}'
     )
-    ->middleware('throttle:60,1')
+    ->middleware('throttle:60,1,polling-pembayaran')
     ->name('customer.pembayaran.status');
 
 /*
@@ -429,6 +470,33 @@ Route::get(
 | Cek Ulang Pembayaran Midtrans
 |--------------------------------------------------------------------------
 */
+
+/*
+ |--------------------------------------------------------------------------
+ | Batalkan Pesanan Customer Sebelum Pembayaran
+ |--------------------------------------------------------------------------
+ |
+ | Hanya session Customer yang membuat pesanan
+ | yang dapat meminta pembatalan.
+ |
+ | Controller memverifikasi status Midtrans
+ | sebelum reservasi stok dilepaskan.
+ |
+ */
+
+Route::post(
+    '/pembayaran/{nomor}/batalkan',
+    BatalkanPesananCustomerController::class
+)
+    ->where(
+        'nomor',
+        'ORD-[0-9A-HJKMNP-TV-Z]{26}'
+    )
+
+    ->middleware('throttle:5,1,batalkan-pesanan')
+    ->name('customer.pembayaran.batalkan');
+
+
 
 Route::post(
     '/pembayaran/{nomor}/cek-ulang',
@@ -438,7 +506,7 @@ Route::post(
         'nomor',
         'ORD-[0-9A-HJKMNP-TV-Z]{26}'
     )
-    ->middleware('throttle:5,1')
+    ->middleware('throttle:5,1,cek-midtrans')
     ->name('customer.pembayaran.cek-ulang');
 
 /*
@@ -457,3 +525,4 @@ Route::post(
     )
     ->middleware('throttle:3,1')
     ->name('customer.pembayaran.buat-ulang');
+require __DIR__ . '/customer-struk.php';

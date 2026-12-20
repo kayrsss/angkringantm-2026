@@ -36,6 +36,7 @@ class Pesanan extends Model
         'paid_at',
         'completed_at',
         'cancelled_at',
+        'receipt_access_token_hash',
     ];
 
     protected $attributes = [
@@ -71,7 +72,10 @@ class Pesanan extends Model
 
     public function scopeMenungguPembayaran(Builder $query): Builder
     {
-        return $query->where('status', self::MENUNGGU_PEMBAYARAN);
+        return $query->where(
+            'status',
+            self::MENUNGGU_PEMBAYARAN
+        );
     }
 
     public function scopeBelumSelesai(Builder $query): Builder
@@ -107,9 +111,15 @@ class Pesanan extends Model
                 self::DIBATALKAN,
                 self::KEDALUWARSA,
             ],
-            self::DIBUAT => [self::DITERIMA],
-            self::DITERIMA => [self::DIPROSES],
-            self::DIPROSES => [self::SELESAI],
+            self::DIBUAT => [
+                self::DITERIMA,
+            ],
+            self::DITERIMA => [
+                self::DIPROSES,
+            ],
+            self::DIPROSES => [
+                self::SELESAI,
+            ],
             self::SELESAI => [],
             self::DIBATALKAN => [],
             self::KEDALUWARSA => [],
@@ -117,7 +127,11 @@ class Pesanan extends Model
             self::SIAP_DIANTAR => [],
         ];
 
-        return in_array($statusBaru, $transisi[$this->status] ?? [], true);
+        return in_array(
+            $statusBaru,
+            $transisi[$this->status] ?? [],
+            true
+        );
     }
 
     public function sudahDibayar(): bool

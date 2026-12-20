@@ -26,8 +26,25 @@ class SesuaikanStok
         string $alasan,
         User $pengguna
     ): Stok {
+
+        /*
+        |--------------------------------------------------------------------------
+        | OTORISASI PENYESUAIAN STOK
+        |--------------------------------------------------------------------------
+        |
+        | Super Admin dan Admin/Kasir memiliki akses
+        | untuk melakukan penyesuaian stok.
+        |
+        | Supplier dan Customer tidak memiliki akses.
+        |
+        */
+
         abort_unless(
-            $pengguna->hasRole('admin_kasir'),
+            $pengguna->hasAnyRole([
+                'Super Admin',
+                'super_admin',
+                'admin_kasir',
+            ]),
             403,
             'Anda tidak memiliki akses untuk mengubah stok.'
         );

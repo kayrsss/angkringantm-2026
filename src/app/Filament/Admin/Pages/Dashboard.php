@@ -3,7 +3,7 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Filament\Admin\Widgets\AntreanPesananAktif;
-use App\Filament\Admin\Widgets\BrandingDashboard;
+use App\Filament\Admin\Widgets\GrafikPenjualan;
 use App\Filament\Admin\Widgets\LatestAccessLogs;
 use App\Filament\Admin\Widgets\PeringatanStokDashboard;
 use App\Filament\Admin\Widgets\RingkasanOperasional;
@@ -22,39 +22,25 @@ class Dashboard extends BaseDashboard
 
     /*
     |--------------------------------------------------------------------------
-    | BRANDING DI BAGIAN ATAS
+    | BRANDING DASHBOARD
     |--------------------------------------------------------------------------
     |
-    | Banner Angkringan Teras Malam
-    | ditampilkan sebelum statistik.
+    | Banner utama sudah ditampilkan melalui
+    | AdminPanelProvider menggunakan renderHook.
+    |
+    | Widget BrandingDashboard tidak didaftarkan
+    | lagi agar banner tidak muncul dua kali.
     |
     */
-
-    protected function getHeaderWidgets(): array
-    {
-        return [
-            BrandingDashboard::class,
-        ];
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | BANNER SATU KOLOM PENUH
-    |--------------------------------------------------------------------------
-    */
-
-    public function getHeaderWidgetsColumns(): int|string|array
-    {
-        return 1;
-    }
 
     /*
     |--------------------------------------------------------------------------
     | WIDGET OPERASIONAL
     |--------------------------------------------------------------------------
     |
-    | Semua widget lama tetap dipertahankan.
-    | Tidak ada perubahan query maupun data.
+    | Seluruh widget operasional tetap dipertahankan.
+    | Grafik penjualan ditampilkan setelah
+    | ringkasan operasional.
     |
     */
 
@@ -62,6 +48,8 @@ class Dashboard extends BaseDashboard
     {
         return [
             RingkasanOperasional::class,
+
+            GrafikPenjualan::class,
 
             AntreanPesananAktif::class,
 

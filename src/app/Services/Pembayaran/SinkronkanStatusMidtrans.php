@@ -419,9 +419,11 @@ class SinkronkanStatusMidtrans
                     'paid_at' => now(),
                 ]);
 
+                app(KirimNotifikasiPesananMasuk::class)->jalankan($pesanan);
+
                 $statusPembayaranBaru = Pembayaran::BERHASIL;
                 $statusPesananBaru = Pesanan::DIBUAT;
-            } else {
+                } else {
                 $statusPembayaranBaru = $hasil === 'kedaluwarsa'
                     ? Pembayaran::KEDALUWARSA
                     : Pembayaran::GAGAL;

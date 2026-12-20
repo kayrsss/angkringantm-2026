@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Supplier\Widgets\GrafikPenjualanSupplier;
 use App\Filament\Admin\Pages\Auth\LoginBerdasarkanRole;
 use App\Filament\Supplier\Resources\BarangPemasokResource;
 use App\Filament\Supplier\Resources\LaporanRestokResource;
@@ -52,6 +53,15 @@ class SupplierPanelProvider extends PanelProvider
             */
 
             ->login(LoginBerdasarkanRole::class)
+
+            /*
+            |--------------------------------------------------------------------------
+            | NOTIFIKASI DATABASE SUPPLIER
+            |--------------------------------------------------------------------------
+            */
+
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('15s')
 
             /*
             |--------------------------------------------------------------------------
@@ -136,9 +146,10 @@ class SupplierPanelProvider extends PanelProvider
             |
             */
 
-            ->widgets([
-                RingkasanSupplier::class,
-                PesananRestokTerbaru::class,
+           ->widgets([
+            RingkasanSupplier::class,
+            GrafikPenjualanSupplier::class,
+            PesananRestokTerbaru::class,
             ])
 
             /*
