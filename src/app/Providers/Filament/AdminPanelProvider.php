@@ -265,7 +265,7 @@ class AdminPanelProvider extends PanelProvider
                 fn (): string =>
                     '<script src="' .
                     e(asset('js/angkringan-notifikasi-suara.js')) .
-                    '?v=8" data-navigate-once></script>'
+                    '?v=9" data-navigate-once></script>'
             )
 
             /*

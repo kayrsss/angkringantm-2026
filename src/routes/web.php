@@ -92,6 +92,55 @@ Route::get(
 
 /*
 |--------------------------------------------------------------------------
+| Cetak Struk Pembelian Supplier
+|--------------------------------------------------------------------------
+|
+| Hanya Admin/Kasir yang dapat mencetak struk.
+| Data diambil dari transaksi restock yang sudah tersimpan.
+|
+*/
+
+Route::get(
+    '/admin/restock/{pesanan}/struk',
+    function (\App\Models\PesananRestok $pesanan) {
+
+        abort_unless(
+            auth()->user()?->hasAnyRole([
+                'Super Admin',
+                'super_admin',
+                'admin_kasir',
+            ]),
+            403
+        );
+
+        $pesanan->loadMissing([
+            'pemasok',
+            'rincian',
+        ]);
+
+        return response()
+            ->view(
+                'filament.admin.restock.struk-invoice',
+                [
+                    'pesanan' => $pesanan,
+                ]
+            )
+            ->header(
+                'Cache-Control',
+                'private, no-store, max-age=0'
+            );
+    }
+)
+    ->whereNumber('pesanan')
+    ->middleware([
+        'auth:web',
+        'throttle:30,1',
+    ])
+    ->name('admin.struk.restock');
+
+
+/*
+|--------------------------------------------------------------------------
 | Menu Customer berdasarkan QR meja
 |--------------------------------------------------------------------------
 */

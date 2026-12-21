@@ -419,8 +419,26 @@ class PesananRestokResource extends Resource
                     )
 
                     ->modalSubmitAction(false)
-
                     ->modalCancelActionLabel('Tutup'),
+
+                /*
+                |--------------------------------------------------------------------------
+                | CETAK STRUK PEMBELIAN SUPPLIER
+                |--------------------------------------------------------------------------
+                */
+
+                Tables\Actions\Action::make('cetakStruk')
+                    ->label('Cetak Struk')
+                    ->icon('heroicon-o-printer')
+                    ->color('gray')
+                    ->url(
+                        fn (PesananRestok $record): string =>
+                            route('admin.struk.restock', [
+                                'pesanan' => $record->getKey(),
+                            ])
+                    )
+                    ->openUrlInNewTab(),
+
 
                 /*
                 |--------------------------------------------------------------------------
