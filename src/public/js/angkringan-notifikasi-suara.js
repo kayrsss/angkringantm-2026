@@ -1,19 +1,12 @@
 (function () {
     'use strict';
 
-    /*
-     * Cegah inisialisasi ganda
-     * saat navigasi SPA Filament.
-     */
+    // Cegah inisialisasi ganda pada navigasi SPA Filament.
     if (window.angkringanSoundInitialized) {
         return;
     }
-
     window.angkringanSoundInitialized = true;
 
-    /*
-     * KONFIGURASI AUDIO
-     */
     const INTERVAL_POLLING = 3000;
     const JEDA_AUDIO = 200;
     const BATAS_ANTREAN_INDIVIDU = 5;
@@ -21,43 +14,93 @@
     const BATAS_WAKTU_REQUEST = 10000;
     const JEDA_429_DEFAULT = 30000;
     const JEDA_GAGAL_AUDIO = 15000;
+    const KUNCI_SESI_SPEAKER = 'angkringan:suara:sesi';
 
     const DUKUNG_TTS =
         'speechSynthesis' in window &&
         'SpeechSynthesisUtterance' in window;
 
-    /*
-     * Sesi dipertahankan selama
-     * navigasi SPA Filament.
-     */
     let sesi = null;
     let pemutarAktif = null;
-
     const cadanganRiwayat = new Map();
 
-    /*
-     * ELEMEN SPEAKER
-     */
     function elemenSpeaker() {
-        return document.querySelector(
-            '[data-angkringan-sound]'
-        );
+        return document.querySelector('[data-angkringan-sound]');
     }
 
     function sesiValid(aktif) {
+        if (!aktif || sesi !== aktif) {
+            return false;
+        }
+
+        // Navbar bisa sementara hilang saat navigasi SPA.
         const elemen = elemenSpeaker();
 
-        return Boolean(
-            aktif &&
-            sesi === aktif &&
-            elemen &&
-            elemen.dataset.userId === aktif.userId
-        );
+        return !elemen ||
+            elemen.dataset.userId === aktif.userId;
     }
 
-    /*
-     * PERBARUI TAMPILAN SPEAKER
-     */
+    // SIMPAN STATUS SPEAKER PER TAB
+    function simpanSesiSpeaker(aktif) {
+        try {
+            sessionStorage.setItem(
+                KUNCI_SESI_SPEAKER,
+                JSON.stringify({
+                    userId: aktif.userId,
+                    mulai: aktif.mulai,
+                    siap: aktif.siap,
+                    notifikasiAwal: [...aktif.notifikasiAwal],
+                })
+            );
+        } catch (error) {
+            console.warn('Gagal menyimpan sesi speaker:', error);
+        }
+    }
+
+    function bacaSesiSpeaker() {
+        try {
+            const tersimpan = sessionStorage.getItem(
+                KUNCI_SESI_SPEAKER
+            );
+
+            if (!tersimpan) {
+                return null;
+            }
+
+            const data = JSON.parse(tersimpan);
+
+            if (
+                !data ||
+                typeof data !== 'object' ||
+                !data.userId
+            ) {
+                return null;
+            }
+
+            return {
+                userId: String(data.userId),
+                mulai: Number.isFinite(Number(data.mulai))
+                    ? Number(data.mulai)
+                    : 0,
+                siap: data.siap === true,
+                notifikasiAwal: Array.isArray(data.notifikasiAwal)
+                    ? data.notifikasiAwal.map(String)
+                    : [],
+            };
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function hapusSesiSpeaker() {
+        try {
+            sessionStorage.removeItem(KUNCI_SESI_SPEAKER);
+        } catch (error) {
+            console.warn('Gagal menghapus sesi speaker:', error);
+        }
+    }
+
+    // TAMPILAN TOMBOL SPEAKER
     function perbaruiTombol() {
         const elemen = elemenSpeaker();
 
@@ -68,14 +111,8 @@
         const tombol = elemen.querySelector(
             '[data-angkringan-sound-toggle]'
         );
-
-        const ikonOn = elemen.querySelector(
-            '[data-sound-on]'
-        );
-
-        const ikonOff = elemen.querySelector(
-            '[data-sound-off]'
-        );
+        const ikonOn = elemen.querySelector('[data-sound-on]');
+        const ikonOff = elemen.querySelector('[data-sound-off]');
 
         if (!tombol || !ikonOn || !ikonOff) {
             return;
@@ -87,11 +124,7 @@
             !elemen.dataset.url ||
             !elemen.dataset.userId;
 
-        tombol.setAttribute(
-            'aria-pressed',
-            String(aktif)
-        );
-
+        tombol.setAttribute('aria-pressed', String(aktif));
         tombol.setAttribute(
             'aria-label',
             aktif
@@ -99,26 +132,16 @@
                 : 'Aktifkan suara pesanan'
         );
 
-        tombol.title = tombol.getAttribute(
-            'aria-label'
-        );
-
-        tombol.style.color = aktif
-            ? '#C66A3D'
-            : '#82776F';
+        tombol.title = tombol.getAttribute('aria-label');
+        tombol.style.color = aktif ? '#C66A3D' : '#82776F';
 
         ikonOn.hidden = !aktif;
         ikonOff.hidden = aktif;
     }
 
-    /*
-     * RIWAYAT AUDIO
-     */
+    // RIWAYAT PESANAN YANG SUDAH DIUMUMKAN
     function kunciRiwayat(aktif) {
-        return (
-            'angkringan:suara:riwayat:' +
-            aktif.userId
-        );
+        return 'angkringan:suara:riwayat:' + aktif.userId;
     }
 
     function bacaRiwayat(aktif) {
@@ -126,9 +149,7 @@
 
         try {
             const nilai = JSON.parse(
-                localStorage.getItem(
-                    kunciRiwayat(aktif)
-                ) || '{}'
+                localStorage.getItem(kunciRiwayat(aktif)) || '{}'
             );
 
             if (
@@ -143,42 +164,27 @@
         }
 
         return {
-            ...(cadanganRiwayat.get(
-                aktif.userId
-            ) || {}),
-            ...tersimpan
+            ...(cadanganRiwayat.get(aktif.userId) || {}),
+            ...tersimpan,
         };
     }
 
-    function catatSudahDiputar(
-        aktif,
-        daftar
-    ) {
+    function catatSudahDiputar(aktif, daftar) {
         const riwayat = bacaRiwayat(aktif);
-
         const sekarang = Date.now();
         const batas = sekarang - 86400000;
 
         for (const item of daftar) {
-            riwayat[
-                String(item.order_id)
-            ] = sekarang;
+            riwayat[String(item.order_id)] = sekarang;
         }
 
-        for (const id of Object.keys(
-            riwayat
-        )) {
-            if (
-                Number(riwayat[id]) < batas
-            ) {
+        for (const id of Object.keys(riwayat)) {
+            if (Number(riwayat[id]) < batas) {
                 delete riwayat[id];
             }
         }
 
-        cadanganRiwayat.set(
-            aktif.userId,
-            riwayat
-        );
+        cadanganRiwayat.set(aktif.userId, riwayat);
 
         try {
             localStorage.setItem(
@@ -190,9 +196,7 @@
         }
     }
 
-    /*
-     * HENTIKAN AUDIO
-     */
+    // HENTIKAN PEMUTAR AUDIO
     function hentikanAudio() {
         if (pemutarAktif) {
             pemutarAktif.hentikan();
@@ -204,13 +208,10 @@
         }
     }
 
-    /*
-     * PEMUTAR MP3
-     */
+    // PEMUTAR MP3
     function putarMP3(alamat) {
         return new Promise((resolve) => {
             const audio = new Audio(alamat);
-
             audio.preload = 'auto';
 
             let selesai = false;
@@ -226,20 +227,14 @@
                 }
 
                 selesai = true;
-
                 clearTimeout(timeout);
 
                 audio.onended = null;
                 audio.onerror = null;
-
                 audio.pause();
-
                 audio.removeAttribute('src');
 
-                if (
-                    pemutarAktif?.hentikan ===
-                    hentikan
-                ) {
+                if (pemutarAktif?.hentikan === hentikan) {
                     pemutarAktif = null;
                 }
 
@@ -250,29 +245,19 @@
                 akhir(false);
             }
 
-            audio.onended = () => {
-                akhir(true);
-            };
+            audio.onended = () => akhir(true);
+            audio.onerror = () => akhir(false);
 
-            audio.onerror = () => {
-                akhir(false);
-            };
-
-            pemutarAktif = {
-                hentikan
-            };
+            pemutarAktif = { hentikan };
 
             try {
                 const hasil = audio.play();
 
                 if (
                     hasil &&
-                    typeof hasil.catch ===
-                        'function'
+                    typeof hasil.catch === 'function'
                 ) {
-                    hasil.catch(
-                        () => akhir(false)
-                    );
+                    hasil.catch(() => akhir(false));
                 }
             } catch (error) {
                 akhir(false);
@@ -280,37 +265,29 @@
         });
     }
 
-    /*
-     * TTS CADANGAN
-     */
+    // TEXT TO SPEECH CADANGAN
     function ucapkan(teks) {
         if (!DUKUNG_TTS) {
             return Promise.resolve(false);
         }
 
         return new Promise((resolve) => {
-            const suara =
-                new SpeechSynthesisUtterance(
-                    teks
-                );
+            const suara = new SpeechSynthesisUtterance(teks);
 
             suara.lang = 'id-ID';
             suara.rate = 1.05;
             suara.pitch = 1;
 
-            const tersedia =
-                window.speechSynthesis.getVoices();
+            const tersedia = window.speechSynthesis.getVoices();
 
-            const pilihan = tersedia.find(
-                item =>
-                    item.lang.toLowerCase() ===
-                    'id-id'
-            ) || tersedia.find(
-                item =>
-                    item.lang
-                        .toLowerCase()
-                        .startsWith('id')
-            );
+            const pilihan =
+                tersedia.find(
+                    (item) => item.lang.toLowerCase() === 'id-id'
+                ) ||
+                tersedia.find(
+                    (item) =>
+                        item.lang.toLowerCase().startsWith('id')
+                );
 
             if (pilihan) {
                 suara.voice = pilihan;
@@ -329,7 +306,6 @@
                 }
 
                 selesai = true;
-
                 clearTimeout(timeout);
 
                 suara.onend = null;
@@ -339,10 +315,7 @@
                     window.speechSynthesis.cancel();
                 }
 
-                if (
-                    pemutarAktif?.hentikan ===
-                    hentikan
-                ) {
+                if (pemutarAktif?.hentikan === hentikan) {
                     pemutarAktif = null;
                 }
 
@@ -353,31 +326,20 @@
                 akhir(false);
             }
 
-            suara.onend = () => {
-                akhir(true);
-            };
+            suara.onend = () => akhir(true);
+            suara.onerror = () => akhir(false);
 
-            suara.onerror = () => {
-                akhir(false);
-            };
-
-            pemutarAktif = {
-                hentikan
-            };
+            pemutarAktif = { hentikan };
 
             try {
-                window.speechSynthesis.speak(
-                    suara
-                );
+                window.speechSynthesis.speak(suara);
             } catch (error) {
                 akhir(false);
             }
         });
     }
 
-    /*
-     * SUARA CENGKRING
-     */
+    // CENGKRING
     async function putarCengkring(aktif) {
         if (!sesiValid(aktif)) {
             return;
@@ -388,13 +350,8 @@
         );
     }
 
-    /*
-     * SUARA MIZANI BERDASARKAN MEJA
-     */
-    async function umumkanMeja(
-        aktif,
-        item
-    ) {
+    // PENGUMUMAN NOMOR MEJA
+    async function umumkanMeja(aktif, item) {
         if (!sesiValid(aktif)) {
             return false;
         }
@@ -432,40 +389,24 @@
             return false;
         }
 
-        /*
-         * Cadangan jika nomor meja
-         * tidak memiliki MP3.
-         */
         return ucapkan(
             meja
-                ? 'Pesanan meja ' +
-                    meja +
-                    ' masuk.'
+                ? 'Pesanan meja ' + meja + ' masuk.'
                 : 'Ada pesanan baru masuk.'
         );
     }
 
-    /*
-     * FILTER DAN URUTKAN PESANAN
-     */
-    function daftarBaru(
-        aktif,
-        antrean
-    ) {
+    // FILTER PESANAN BARU
+    function daftarBaru(aktif, antrean) {
         const sudah = bacaRiwayat(aktif);
-
         const unik = new Map();
 
         for (const item of antrean) {
-            const id = String(
-                item.order_id ?? ''
-            );
-
-            if (!id || id === '0') {
-                continue;
-            }
+            const id = String(item.order_id ?? '');
 
             if (
+                !id ||
+                id === '0' ||
                 sudah[id] ||
                 aktif.notifikasiAwal.has(id)
             ) {
@@ -473,9 +414,7 @@
             }
 
             if (
-                Number(
-                    item.created_timestamp
-                ) < aktif.mulai
+                Number(item.created_timestamp) < aktif.mulai
             ) {
                 continue;
             }
@@ -502,40 +441,20 @@
 
     function jeda(ms) {
         return new Promise(
-            resolve => setTimeout(
-                resolve,
-                ms
-            )
+            (resolve) => setTimeout(resolve, ms)
         );
     }
 
-    /*
-     * ANTREAN AUDIO FIFO
-     */
-    async function jalankanAntrean(
-        aktif,
-        antrean
-    ) {
-        const daftar = daftarBaru(
-            aktif,
-            antrean
-        );
+    // ANTREAN AUDIO FIFO
+    async function jalankanAntrean(aktif, antrean) {
+        const daftar = daftarBaru(aktif, antrean);
 
-        if (
-            !daftar.length ||
-            !sesiValid(aktif)
-        ) {
+        if (!daftar.length || !sesiValid(aktif)) {
             return;
         }
 
-        /*
-         * Lebih dari 5 pesanan:
-         * pengumuman gabungan.
-         */
-        if (
-            daftar.length >
-            BATAS_ANTREAN_INDIVIDU
-        ) {
+        // Lebih dari 5 pesanan: pengumuman gabungan.
+        if (daftar.length > BATAS_ANTREAN_INDIVIDU) {
             await putarCengkring(aktif);
 
             if (!sesiValid(aktif)) {
@@ -543,70 +462,47 @@
             }
 
             const berhasil = await ucapkan(
-                'Ada ' +
-                daftar.length +
-                ' pesanan baru masuk.'
+                'Ada ' + daftar.length + ' pesanan baru masuk.'
             );
 
-            if (
-                berhasil &&
-                sesiValid(aktif)
-            ) {
-                catatSudahDiputar(
-                    aktif,
-                    daftar
-                );
+            if (berhasil && sesiValid(aktif)) {
+                catatSudahDiputar(aktif, daftar);
             } else if (sesiValid(aktif)) {
                 console.warn(
-                    'Pengumuman gabungan gagal. ' +
-                    'Speaker tetap aktif.'
+                    'Pengumuman gabungan gagal. Speaker tetap aktif.'
                 );
 
                 aktif.tundaSampai =
-                    Date.now() +
-                    JEDA_GAGAL_AUDIO;
+                    Date.now() + JEDA_GAGAL_AUDIO;
             }
 
             return;
         }
 
-        /*
-         * 1 sampai 5 pesanan:
-         * cengkring + Mizani
-         * dimainkan berurutan.
-         */
+        // 1–5 pesanan: pengumuman berurutan.
         for (const item of daftar) {
             if (!sesiValid(aktif)) {
                 return;
             }
 
             if (
-                bacaRiwayat(aktif)[
-                    String(item.order_id)
-                ]
+                bacaRiwayat(aktif)[String(item.order_id)]
             ) {
                 continue;
             }
 
-            const berhasil =
-                await umumkanMeja(
-                    aktif,
-                    item
-                );
+            const berhasil = await umumkanMeja(
+                aktif,
+                item
+            );
 
             if (!berhasil) {
-                /*
-                 * Jangan matikan speaker
-                 * ketika satu audio gagal.
-                 */
                 console.warn(
-                    'Audio pesanan gagal diputar. ' +
-                    'Speaker tetap aktif.'
+                    'Audio pesanan gagal diputar. Speaker tetap aktif.'
                 );
 
                 aktif.tundaSampai =
-                    Date.now() +
-                    JEDA_GAGAL_AUDIO;
+                    Date.now() + JEDA_GAGAL_AUDIO;
 
                 return;
             }
@@ -615,30 +511,22 @@
                 return;
             }
 
-            catatSudahDiputar(
-                aktif,
-                [item]
-            );
+            catatSudahDiputar(aktif, [item]);
 
             await jeda(JEDA_AUDIO);
         }
     }
 
-    /*
-     * PENANGANAN HTTP 429
-     */
+    // PENANGANAN HTTP 429
     function jedaSetelah429(response) {
-        const retryAfter =
-            response.headers.get(
-                'Retry-After'
-            );
+        const retryAfter = response.headers.get(
+            'Retry-After'
+        );
 
         let jedaMs = JEDA_429_DEFAULT;
 
         if (retryAfter) {
-            const detik = Number(
-                retryAfter
-            );
+            const detik = Number(retryAfter);
 
             if (
                 Number.isFinite(detik) &&
@@ -646,13 +534,9 @@
             ) {
                 jedaMs = detik * 1000;
             } else {
-                const batas = Date.parse(
-                    retryAfter
-                );
+                const batas = Date.parse(retryAfter);
 
-                if (
-                    Number.isFinite(batas)
-                ) {
+                if (Number.isFinite(batas)) {
                     jedaMs = Math.max(
                         0,
                         batas - Date.now()
@@ -667,14 +551,9 @@
         );
     }
 
-    /*
-     * AMBIL NOTIFIKASI LARAVEL
-     */
-    async function ambilNotifikasi(
-        aktif
-    ) {
-        const controller =
-            new AbortController();
+    // AMBIL NOTIFIKASI DARI SERVER
+    async function ambilNotifikasi(aktif) {
+        const controller = new AbortController();
 
         const timeout = setTimeout(
             () => controller.abort(),
@@ -689,21 +568,14 @@
                 {
                     credentials: 'same-origin',
                     cache: 'no-store',
-
-                    signal:
-                        controller.signal,
-
+                    signal: controller.signal,
                     headers: {
-                        Accept:
-                            'application/json'
-                    }
+                        Accept: 'application/json',
+                    },
                 }
             );
 
-            /*
-             * Session login tidak valid:
-             * hentikan suara.
-             */
+            // Logout atau tidak berhak.
             if (
                 response.status === 401 ||
                 response.status === 403
@@ -715,18 +587,11 @@
                 return;
             }
 
-            /*
-             * Server membatasi request:
-             * hormati Retry-After.
-             */
-            if (
-                response.status === 429
-            ) {
+            // Rate limit.
+            if (response.status === 429) {
                 aktif.tundaSampai =
                     Date.now() +
-                    jedaSetelah429(
-                        response
-                    );
+                    jedaSetelah429(response);
 
                 return;
             }
@@ -736,7 +601,6 @@
             }
 
             data = await response.json();
-
         } finally {
             clearTimeout(timeout);
         }
@@ -751,28 +615,24 @@
             ? data.antrean
             : [];
 
-        /*
-         * Abaikan pesanan lama
-         * sebelum speaker diaktifkan.
-         */
+        // Polling pertama saat aktivasi baru:
+        // abaikan notifikasi yang sudah ada.
         if (!aktif.siap) {
             aktif.notifikasiAwal = new Set(
                 antrean.map(
-                    item => String(
-                        item.order_id
-                    )
+                    (item) => String(item.order_id)
                 )
             );
 
             aktif.mulai =
-                Number(
-                    data.server_timestamp
-                ) ||
-                Math.floor(
-                    Date.now() / 1000
-                );
+                Number(data.server_timestamp) ||
+                Math.floor(Date.now() / 1000);
 
             aktif.siap = true;
+
+            // Simpan baseline agar tetap tersedia
+            // setelah refresh atau full page reload.
+            simpanSesiSpeaker(aktif);
 
             return;
         }
@@ -783,17 +643,14 @@
         );
     }
 
-    /*
-     * POLLING NOTIFIKASI
-     */
+    // POLLING NOTIFIKASI
     async function polling() {
         const aktif = sesi;
 
         if (
             !sesiValid(aktif) ||
             aktif.busy ||
-            Date.now() <
-                aktif.tundaSampai
+            Date.now() < aktif.tundaSampai
         ) {
             return;
         }
@@ -801,79 +658,64 @@
         aktif.busy = true;
 
         try {
-            /*
-             * Web Locks mencegah
-             * tab berbeda memutar
-             * audio secara bersamaan.
-             */
-            if (
-                navigator.locks?.request
-            ) {
+            // Cegah pemutaran bersamaan antar-tab.
+            if (navigator.locks?.request) {
                 await navigator.locks.request(
-                    'angkringan-audio:' +
-                    aktif.userId,
+                    'angkringan-audio:' + aktif.userId,
                     {
-                        ifAvailable: true
+                        ifAvailable: true,
                     },
-                    async lock => {
+                    async (lock) => {
                         if (
                             lock &&
                             sesiValid(aktif)
                         ) {
-                            await ambilNotifikasi(
-                                aktif
-                            );
+                            await ambilNotifikasi(aktif);
                         }
                     }
                 );
-            } else if (
-                !document.hidden
-            ) {
-                /*
-                 * Fallback browser
-                 * tanpa Web Locks.
-                 */
-                await ambilNotifikasi(
-                    aktif
-                );
+            } else if (!document.hidden) {
+                await ambilNotifikasi(aktif);
             }
-
         } catch (error) {
-            if (
-                error?.name ===
-                'AbortError'
-            ) {
+            if (error?.name === 'AbortError') {
                 console.warn(
-                    'Request notifikasi ' +
-                    'melewati 10 detik.'
+                    'Request notifikasi melewati 10 detik.'
                 );
             } else {
                 console.warn(
-                    'Gagal memperbarui ' +
-                    'suara pesanan:',
+                    'Gagal memperbarui suara pesanan:',
                     error
                 );
             }
-
         } finally {
             aktif.busy = false;
         }
     }
 
-    /*
-     * NONAKTIFKAN SPEAKER
-     */
+    // NONAKTIFKAN SPEAKER
     function nonaktifkan() {
         sesi = null;
 
+        hapusSesiSpeaker();
         hentikanAudio();
-
         perbaruiTombol();
     }
 
-    /*
-     * AKTIFKAN SPEAKER
-     */
+    // BENTUK SESI BARU
+    function buatSesi(elemen) {
+        return {
+            userId: elemen.dataset.userId,
+            url: elemen.dataset.url,
+            siap: false,
+            busy: false,
+            mulai: 0,
+            tundaSampai: 0,
+            notifikasiAwal: new Set(),
+        };
+    }
+
+    // AKTIFKAN SPEAKER
     async function aktifkan(elemen) {
         if (
             !elemen?.dataset.url ||
@@ -882,32 +724,19 @@
             return;
         }
 
-        const aktif = {
-            userId:
-                elemen.dataset.userId,
+        const aktif = buatSesi(elemen);
 
-            url:
-                elemen.dataset.url,
-
-            siap: false,
-            busy: true,
-            mulai: 0,
-            tundaSampai: 0,
-
-            notifikasiAwal: new Set()
-        };
+        aktif.busy = true;
+        aktif.mulai = Math.floor(Date.now() / 1000);
 
         sesi = aktif;
 
+        // Simpan status aktivasi.
+        simpanSesiSpeaker(aktif);
         perbaruiTombol();
 
-        /*
-         * Suara konfirmasi saat
-         * pertama kali diaktifkan.
-         */
-        await ucapkan(
-            'Suara pesanan aktif.'
-        );
+        // Suara konfirmasi dari interaksi pengguna.
+        await ucapkan('Suara pesanan aktif.');
 
         if (!sesiValid(aktif)) {
             return;
@@ -918,16 +747,65 @@
         await polling();
     }
 
-    /*
-     * EVENT KLIK SPEAKER
-     */
+    // INISIALISASI DAN PEMULIHAN SESI
+    function inisialisasi() {
+        const elemen = elemenSpeaker();
+
+        if (!elemen) {
+            return;
+        }
+
+        // Jika akun berubah, hentikan sesi lama.
+        if (
+            sesi &&
+            sesi.userId !== elemen.dataset.userId
+        ) {
+            nonaktifkan();
+            return;
+        }
+
+        // Navigasi SPA: pertahankan sesi aktif.
+        if (sesi) {
+            sesi.url = elemen.dataset.url;
+            perbaruiTombol();
+            return;
+        }
+
+        // Full page reload: pulihkan dari sessionStorage.
+        const tersimpan = bacaSesiSpeaker();
+
+        if (tersimpan) {
+            if (
+                tersimpan.userId !== elemen.dataset.userId
+            ) {
+                hapusSesiSpeaker();
+            } else {
+                const aktif = buatSesi(elemen);
+
+                aktif.mulai = tersimpan.mulai;
+                aktif.siap = tersimpan.siap;
+                aktif.notifikasiAwal = new Set(
+                    tersimpan.notifikasiAwal
+                );
+
+                sesi = aktif;
+
+                // Jangan memutar TTS konfirmasi otomatis
+                // karena browser HP dapat memblokirnya.
+                void polling();
+            }
+        }
+
+        perbaruiTombol();
+    }
+
+    // TOMBOL SPEAKER
     document.addEventListener(
         'click',
-        event => {
-            const tombol =
-                event.target.closest?.(
-                    '[data-angkringan-sound-toggle]'
-                );
+        (event) => {
+            const tombol = event.target.closest?.(
+                '[data-angkringan-sound-toggle]'
+            );
 
             if (
                 !tombol ||
@@ -939,94 +817,49 @@
             if (sesiValid(sesi)) {
                 nonaktifkan();
             } else {
-                aktifkan(
-                    elemenSpeaker()
-                );
+                void aktifkan(elemenSpeaker());
             }
         }
     );
 
-    /*
-     * NAVIGASI SPA FILAMENT
-     *
-     * Speaker tidak boleh mati
-     * hanya karena berpindah:
-     *
-     * Dashboard -> Pesanan
-     * Pesanan -> Produk
-     * Produk -> Restock
-     * Restock -> Dashboard
-     */
-    function inisialisasi() {
-        const elemen =
-            elemenSpeaker();
-
-        /*
-         * Navbar mungkin sementara
-         * hilang ketika SPA berpindah
-         * halaman.
-         *
-         * Jangan nonaktifkan sesi.
-         */
-        if (!elemen) {
-            return;
-        }
-
-        /*
-         * Jika akun Admin berubah,
-         * sesi lama harus dihentikan.
-         */
-        if (
-            sesi &&
-            sesi.userId !==
-                elemen.dataset.userId
-        ) {
-            nonaktifkan();
-
-            return;
-        }
-
-        /*
-         * Pengguna tetap sama:
-         * pertahankan sesi audio
-         * dan perbarui ikon speaker
-         * pada navbar baru.
-         */
-        if (sesi) {
-            sesi.url =
-                elemen.dataset.url;
-        }
-
-        perbaruiTombol();
-    }
-
-    /*
-     * NAVIGASI FILAMENT SPA
-     */
+    // NAVIGASI SPA FILAMENT
     document.addEventListener(
         'livewire:navigated',
         inisialisasi
     );
 
-    /*
-     * HALAMAN PERTAMA DIBUKA
-     */
+    // HALAMAN PERTAMA
     document.addEventListener(
         'DOMContentLoaded',
         inisialisasi
     );
 
-    /*
-     * POLLING 3 DETIK
-     */
+    // BROWSER HP KEMBALI AKTIF
+    document.addEventListener(
+        'visibilitychange',
+        () => {
+            if (!document.hidden) {
+                inisialisasi();
+                void polling();
+            }
+        }
+    );
+
+    // PEMULIHAN DARI BACK/FORWARD CACHE
+    window.addEventListener(
+        'pageshow',
+        () => {
+            inisialisasi();
+            void polling();
+        }
+    );
+
+    // POLLING 3 DETIK
     setInterval(
         polling,
         INTERVAL_POLLING
     );
 
-    /*
-     * INISIALISASI PERTAMA
-     */
+    // INISIALISASI LANGSUNG
     inisialisasi();
-
 })();

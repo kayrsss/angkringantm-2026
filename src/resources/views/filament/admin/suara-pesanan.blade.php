@@ -51,9 +51,4 @@
             </span>
         </button>
     </div>
-
-    <script
-        src="{{ asset('js/angkringan-notifikasi-suara.js') }}?v=6"
-        data-navigate-once
-    ></script>
 @endif

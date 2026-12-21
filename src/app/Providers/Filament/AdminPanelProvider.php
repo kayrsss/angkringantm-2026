@@ -260,6 +260,14 @@ class AdminPanelProvider extends PanelProvider
                 fn () => view('filament.admin.suara-pesanan')
             )
 
+           ->renderHook(
+                PanelsRenderHook::BODY_END,
+                fn (): string =>
+                    '<script src="' .
+                    e(asset('js/angkringan-notifikasi-suara.js')) .
+                    '?v=8" data-navigate-once></script>'
+            )
+
             /*
             |--------------------------------------------------------------------------
             | FOOTER HALAMAN LOGIN
