@@ -21,8 +21,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | Below you may configure as many filesystem disks as necessary, and you
-    | may even configure multiple disks for the same driver. Examples for
-    | most supported storage drivers are configured here for reference.
+    | may even configure multiple disks for the same driver.
     |
     | Supported drivers: "local", "ftp", "sftp", "s3"
     |
@@ -47,15 +46,58 @@ return [
             'report' => false,
         ],
 
+        /*
+        |--------------------------------------------------------------------------
+        | Supabase Storage via S3
+        |--------------------------------------------------------------------------
+        |
+        | Production menggunakan Supabase Storage melalui S3.
+        | Prioritas environment variable SUPABASE_S3_*.
+        | Fallback ke AWS_* untuk kompatibilitas konfigurasi lama.
+        |
+        */
+
         's3' => [
             'driver' => 's3',
-            'key' => env('AWS_ACCESS_KEY_ID'),
-            'secret' => env('AWS_SECRET_ACCESS_KEY'),
-            'region' => env('AWS_DEFAULT_REGION'),
-            'bucket' => env('AWS_BUCKET'),
-            'url' => env('AWS_URL'),
-            'endpoint' => env('AWS_ENDPOINT'),
-            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+
+            'key' => trim((string) (
+                env('SUPABASE_S3_ACCESS_KEY_ID')
+                    ?: env('AWS_ACCESS_KEY_ID', '')
+            )) ?: null,
+
+            'secret' => trim((string) (
+                env('SUPABASE_S3_SECRET_ACCESS_KEY')
+                    ?: env('AWS_SECRET_ACCESS_KEY', '')
+            )) ?: null,
+
+            'region' => trim((string) (
+                env('SUPABASE_S3_REGION')
+                    ?: env('AWS_DEFAULT_REGION')
+                    ?: 'ap-southeast-1'
+            )) ?: 'ap-southeast-1',
+
+            'bucket' => trim((string) (
+                env('SUPABASE_S3_BUCKET')
+                    ?: env('AWS_BUCKET', '')
+            )) ?: null,
+
+            'url' => trim((string) (
+                env('SUPABASE_S3_URL')
+                    ?: env('AWS_URL', '')
+            )) ?: null,
+
+            'endpoint' => trim((string) (
+                env('SUPABASE_S3_ENDPOINT')
+                    ?: env('AWS_ENDPOINT', '')
+            )) ?: null,
+
+            'use_path_style_endpoint' => filter_var(
+                env('SUPABASE_S3_USE_PATH_STYLE_ENDPOINT')
+                    ?? env('AWS_USE_PATH_STYLE_ENDPOINT')
+                    ?? true,
+                FILTER_VALIDATE_BOOLEAN
+            ),
+
             'throw' => false,
             'report' => false,
         ],
@@ -67,9 +109,8 @@ return [
     | Symbolic Links
     |--------------------------------------------------------------------------
     |
-    | Here you may configure the symbolic links that will be created when the
-    | `storage:link` Artisan command is executed. The array keys should be
-    | the locations of the links and the values should be their targets.
+    | Here you may configure the symbolic links that will be created when
+    | the `storage:link` Artisan command is executed.
     |
     */
 
